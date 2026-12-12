@@ -1,0 +1,16 @@
+/archive/
+/backups/
+/dist/
+/.dist-*/
+/*.zip
+/*.mp3
+/assets/music/
+.env
+.env.*
+.idea/
+.vscode/
+node_modules/
+__pycache__/
+*.pyc
+Thumbs.db
+.DS_Store

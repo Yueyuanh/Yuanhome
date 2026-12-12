@@ -1,0 +1,72 @@
+[
+  {
+    "source": "assets/music/BGM/春/默认/花束みたいな恋を.mp3",
+    "file": "assets/audio/01.mp3",
+    "originalLUFS": -17.09,
+    "webLUFS": -17,
+    "webPeak": -2.16
+  },
+  {
+    "source": "assets/music/BGM/春/遇见.mp3",
+    "file": "assets/audio/02.mp3",
+    "originalLUFS": -13.06,
+    "webLUFS": -17,
+    "webPeak": -2.56
+  },
+  {
+    "source": "assets/music/BGM/夏/默认/我心永恒.mp3",
+    "file": "assets/audio/03.mp3",
+    "originalLUFS": -13.63,
+    "webLUFS": -17.01,
+    "webPeak": -2.49
+  },
+  {
+    "source": "assets/music/BGM/夏/first love.mp3",
+    "file": "assets/audio/04.mp3",
+    "originalLUFS": -9.86,
+    "webLUFS": -16.99,
+    "webPeak": -7.06
+  },
+  {
+    "source": "assets/music/BGM/夏/那些花儿-Piano.mp3",
+    "file": "assets/audio/05.mp3",
+    "originalLUFS": -20.8,
+    "webLUFS": -17,
+    "webPeak": -2.1
+  },
+  {
+    "source": "form the beginning to the beginning.mp3",
+    "file": "assets/audio/06.mp3",
+    "originalLUFS": -18.91,
+    "webLUFS": -17.08,
+    "webPeak": -2.13
+  },
+  {
+    "source": "assets/music/BGM/秋/默认/三葉のテーマ.mp3",
+    "file": "assets/audio/07.mp3",
+    "originalLUFS": -15.43,
+    "webLUFS": -17.04,
+    "webPeak": -2.06
+  },
+  {
+    "source": "assets/music/BGM/秋/《你不要担心》李笛.mp3",
+    "file": "assets/audio/08.mp3",
+    "originalLUFS": -19.67,
+    "webLUFS": -17,
+    "webPeak": -4.61
+  },
+  {
+    "source": "assets/music/BGM/秋/友谊地久天长-爱尔兰民谣风·大提琴_钢琴.mp3",
+    "file": "assets/audio/09.mp3",
+    "originalLUFS": -17.01,
+    "webLUFS": -17.01,
+    "webPeak": -2.77
+  },
+  {
+    "source": "assets/music/BGM/冬/默认/情书-片尾曲-Small Happiness.mp3",
+    "file": "assets/audio/10.mp3",
+    "originalLUFS": -12.97,
+    "webLUFS": -16.99,
+    "webPeak": -5.26
+  }
+]

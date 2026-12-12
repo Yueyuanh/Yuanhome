@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#68a7d6">
+  <title>YueYuanhao · Yuanhome</title>
+  <meta name="description" content="YueYuanhao 的湖畔小屋，听音乐，翻手记，看湖边的四季。">
+  <link rel="icon" href="assets/site/house.svg">
+  <link rel="preload" as="image" href="assets/site/summer.webp">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+  <script defer src="assets/vendor/three.min.js"></script>
+  <script defer src="world.js"></script>
+  <script defer src="assets/site/views.js"></script>
+  <script defer src="life.js"></script>
+</head>
+<body data-scene="home" data-season="summer">
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+    <symbol id="copyIcon" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4q0-1-2-1H5Q3 3 3 5v9q0 2 2 2"/></symbol>
+    <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="m3 6 9 7 9-7"/></symbol>
+    <symbol id="spring" viewBox="0 0 24 24"><path d="M12 21v-8C12 6 18 4 22 4q0 10-10 10C12 7 6 7 2 7c0 6 4 9 10 9"/></symbol>
+    <symbol id="summer" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.2 2.2m11.6 11.6L20 20M4 20l2.2-2.2M17.8 6.2 20 4"/></symbol>
+    <symbol id="autumn" viewBox="0 0 24 24"><path d="M5 18C0 4 16 7 20 2c3 14-4 20-15 16ZM2 22l13-11"/></symbol>
+    <symbol id="winter" viewBox="0 0 24 24"><path d="M12 1v22M2.5 6.5l19 11m-19 0 19-11M9 3l3 3 3-3M9 21l3-3 3 3M3 10l4-1-1-4m12 14-1-4 4-1M3 14l4 1-1 4M18 5l-1 4 4 1"/></symbol>
+    <symbol id="repeat" viewBox="0 0 24 24"><path d="m16 2 4 4-4 4M3 11V9q0-3 4-3h13M8 22l-4-4 4-4m13-1v2q0 3-4 3H4"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+    <symbol id="shrink" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></symbol>
+    <symbol id="skip" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4v16l12-8zM17 4h2v16h-2z"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 3v18l14-9z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+  </svg>
+  <header>
+    <a class="brand" href="#home" aria-label="Yuanhome 首页">
+      <img src="assets/site/house.svg" alt="" width="44" height="44">Yuanhome
+    </a>
+    <nav aria-label="主导航">
+      <a href="#home" aria-current="page">首页<small>Home</small></a>
+      <a href="#works">日常<small>Life</small></a>
+      <a href="#about">手记<small>Journal</small></a>
+      <a href="#contact">联系<small>Contact</small></a>
+    </nav>
+  </header>
+  <main>
+    <section id="home" class="active" aria-label="湖畔">
+      <div class="painting">
+        <img class="art" src="assets/site/summer.webp" alt="树下的少年和黑猫望向湖对岸，山脚有一间红屋子。">
+        <a href="#works" class="house target" aria-label="进入红屋听歌角"><span>进入听歌角 <svg><use href="#arrow"/></svg></span></a>
+        <button class="cat target" aria-label="摸摸黑猫"><span>喵呜～</span></button>
+      </div>
+      <div class="intro">
+        <h1><i>Hi, I'm</i><strong>YueYuanhao</strong></h1>
+        <p>把想法变成可以被看见、使用和体验的东西。</p>
+        <button id="fly" aria-label="让纸飞机飞一圈" title="放飞纸飞机">
+          <svg class="route" viewBox="0 0 200 54"><path d="M1 44C68 63 127 3 93 6C67 8 93 80 198 9"/></svg>
+          <svg class="paper" viewBox="0 0 60 40"><path fill="#fff9e8" d="M0 6 60 0 23 39 15 21Z"/><path fill="#abc4ce" d="M15 21 60 0 21 25 23 39Z"/><path fill="#7195aa" d="M15 21 60 0 19 24Z"/></svg>
+        </button>
+      </div>
+      <div class="seasons glass" role="group" aria-label="切换季节">
+        <button data-key="spring"><svg><use href="#spring"/></svg>春</button>
+        <button data-key="summer" aria-pressed="true"><svg><use href="#summer"/></svg>夏</button>
+        <button data-key="autumn"><svg><use href="#autumn"/></svg>秋</button>
+        <button data-key="winter"><svg><use href="#winter"/></svg>冬</button>
+        <button id="auto" aria-label="四季自动轮播与随机音乐" aria-pressed="false" title="四季轮播 · 随机音乐"><svg><use href="#repeat"/></svg></button>
+      </div>
+    </section>
+
+    <section id="works" aria-label="窗边听歌" inert>
+      <div class="indoor-fallback"><h2>窗边听歌</h2><p>Yuanhao’s listening room</p></div>
+      <div class="room-controls">
+        <div class="now-playing">
+          <button id="songBack" aria-label="上一首"><svg class="reverse"><use href="#skip"/></svg></button>
+          <button id="spin" aria-label="播放唱片"><svg><use href="#play"/></svg></button>
+          <button id="songForward" aria-label="下一首"><svg><use href="#skip"/></svg></button>
+          <span id="recordTitle" aria-live="polite"></span>
+        </div>
+        <input id="seek" type="range" aria-label="歌曲进度" value="0" max="1000">
+      </div>
+    </section>
+
+    <section id="about" aria-label="四季手记" inert>
+      <article class="indoor-fallback" id="transcript" aria-live="polite"></article>
+      <div class="folios">
+        <button id="pagePrev" aria-label="往前翻"><svg class="reverse"><use href="#arrow"/></svg></button>
+        <span id="folio"></span>
+        <button id="pageNext" aria-label="往后翻"><svg><use href="#arrow"/></svg></button>
+      </div>
+    </section>
+
+    <section id="contact" aria-label="联系我" inert>
+      <div class="painting">
+        <img class="art" src="assets/site/contact.webp" alt="一封盖着火漆印的信，悬在晚霞中的红色邮筒上方。">
+        <button class="post target" title="写信给我" aria-label="打开信纸"><span>写封信 <svg><use href="#mail"/></svg></span></button>
+      </div>
+      <div class="contact-copy">
+        <h2>Dear friend,</h2>
+        <p>聊聊机器人，交换灵感，或是打个招呼。</p>
+        <button class="write"><svg><use href="#mail"/></svg>写信给我</button>
+        <div class="address"><a href="mailto:3117144922@qq.com">3117144922@qq.com</a>
+          <button id="copy" aria-label="复制邮箱地址" title="复制邮箱"><svg><use href="#copyIcon"/></svg></button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <canvas id="interior" tabindex="0" hidden aria-label="湖畔书桌"></canvas>
+  <button class="side glass back" aria-label="上一幕"><svg class="reverse"><use href="#chev"/></svg></button>
+  <button class="side glass forward" aria-label="下一幕"><svg><use href="#chev"/></svg></button>
+  <div id="music">
+    <button id="sound" class="glass" aria-label="播放音乐" title="播放音乐" aria-expanded="false"><i></i><i></i><i></i><i></i><i></i></button>
+    <div class="player glass" hidden>
+      <p id="track"></p>
+      <div>
+        <button id="last" aria-label="上一曲"><svg class="reverse"><use href="#skip"/></svg></button>
+        <button id="playBtn" aria-label="播放"><svg><use href="#play"/></svg></button>
+        <button id="next" aria-label="下一曲"><svg><use href="#skip"/></svg></button>
+      </div>
+      <input type="range" min="0" max="100" value="44" id="volume" aria-label="音乐音量">
+    </div>
+  </div>
+  <button id="full" class="glass" aria-label="全屏" title="全屏"><svg><use href="#expand"/></svg></button>
+  <dialog id="letter" aria-labelledby="letterHeading">
+    <button class="close" aria-label="关闭"><svg><use href="#close"/></svg></button>
+    <form>
+      <h2 id="letterHeading">Dear Yuanhao,</h2>
+      <p>收件人　3117144922@qq.com</p>
+      <input aria-label="邮件主题" name="subject" maxlength="90" placeholder="主题" required>
+      <textarea name="message" aria-label="邮件正文" rows="5" maxlength="800" placeholder="想和你聊聊…" required></textarea>
+      <footer><button type="button" id="copyDraft">复制草稿</button><button class="ink">打开邮箱发送 <svg><use href="#out"/></svg></button></footer>
+    </form>
+  </dialog>
+  <output role="status"></output>
+</body>
+</html>
