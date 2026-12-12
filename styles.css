@@ -123,36 +123,61 @@ h1 strong::after {
 #auto::before { content:""; position:absolute; left:-7px; height:18px; width:1px; background:#fff8 }
 [data-season=winter] :is(.seasons,#full,#sound) { background-color:#24374878 }
 
-.contact-copy h2 { font:italic 5.1vw/1.16 var(--serif); letter-spacing:-.055em }
-
-/* The hill at dusk */
-.contact-copy { position:absolute; top:31%; left:17%; z-index:1; color:#442d3a }
-.contact-copy h2 { font-size:clamp(56px,6.4vw,144px) }
-.contact-copy p { font-size:clamp(14px,1.12vw,22px); margin:1em 0 2em; letter-spacing:.08em }
-.write,.ink { font-size:16px; letter-spacing:.09em; display:inline-flex; gap:.68em; align-items:center; justify-content:center; color:var(--cream); background:#9b443b; padding:12px 25px; border-radius:40px; box-shadow:0 3px 10px #601d1d23 }
-.write:hover, .ink:hover { background:#84372f; transform:translateY(-2px) }
-.address { display:flex; align-items:center; font:18px var(--serif); margin-top:1em }
-.address a:hover { text-decoration:underline }
-.address button { padding:10px; font-size:14px }
-.post { top:52%; left:50%; width:11%; height:37% }
-.post:hover { background:radial-gradient(ellipse closest-side,#ffde8e30,transparent) }
-
-/* Stationery */
-dialog {
-  color:#48372c; background:var(--paper); border:none; border-radius:7px;
-  padding:clamp(24px,4vw,54px); width:min(520px,92vw); max-height:90dvh; box-shadow:0 16px 70px #24140970;
+/* The only overlay on the physical sheet is its editable ink. */
+#contact::after { background:linear-gradient(#1d100990,transparent 16%,transparent 88%,#24110e35); pointer-events:none }
+#letter {
+  --pen:"STXingkai","华文行楷","HanziPen SC","Kaiti SC",KaiTi,"STKaiti",cursive;
+  position:absolute; top:46%; left:50%; translate:-50% -50%; z-index:1;
+  width:min(74vw,101dvh,1200px); height:min(62dvh,106vw,770px);
+  container-type:size; display:flex; flex-direction:column; align-items:stretch;
+  color:#2f4240; font-family:var(--pen); background:#fff4d8;
 }
-dialog[open] { animation:appear .35s var(--ease) }
-@keyframes appear { from { opacity:0; transform:translateY(22px) rotate(-1deg) } }
-dialog::backdrop { background:#1a110e80; backdrop-filter:blur(8px) }
-.close { position:absolute; right:12px; top:12px; border-radius:50%; width:40px; height:40px; z-index:2 }
-.close:hover { background:#6a411517 }
-dialog h2 { font:normal 32px/1.25 var(--serif); margin:0 0 20px }
-#letter h2 { font-style:italic; margin-bottom:10px }
-form p,form footer { font-size:14px }
-form input,form textarea { width:100%; padding:12px 0; margin-top:12px; background:none; border:none; border-bottom:1px solid #50321233; border-radius:0; resize:vertical }
-form footer { display:flex; justify-content:space-between; margin-top:24px; align-items:center }
-form .ink { font-size:14px; padding:10px 18px }
+.has-room #letter { background:none }
+#letter::after {
+  content:""; position:absolute; left:7%; top:6%; bottom:7%; width:1px;
+  background:#a243353e; box-shadow:3px 0 0 #aa493121; pointer-events:none;
+}
+.letterhead { margin:0 7% 0 10%; height:24cqh; display:flex; align-items:center; justify-content:space-between }
+#letter h2 { font:normal min(5cqw,7.3cqh)/1 "Segoe Script","Lucida Handwriting","Snell Roundhand",cursive; transform:rotate(-3deg); white-space:nowrap }
+.postage { position:relative; width:min(28cqw,40cqh); height:min(14cqw,20cqh); transform:rotate(6deg) }
+.postage img {
+  position:absolute; right:1%; top:14%; width:47%; height:66%; object-fit:cover; object-position:75%;
+  transform:rotate(3deg); filter:sepia(.18) saturate(.83); border:solid min(.62cqw,1cqh) #fffdf1;
+  box-shadow:1px 2px 4px #66311446; outline:1.4px dashed #d3b691;
+}
+.postage svg { position:absolute; width:100%; height:100%; stroke:#644437; stroke-width:1.25; opacity:.74; transform:rotate(-14deg) }
+.postage text { font:9px Georgia,serif; fill:#644437; stroke:none; text-anchor:middle; letter-spacing:1px }
+#letter :is(textarea,input) {
+  border:0; color:inherit; border-radius:0; padding:0; margin:0 7% 0 10%;
+  font:normal clamp(16px,min(4.9cqw,5.2cqh),36px)/var(--line) var(--pen); letter-spacing:.035em;
+  --line:max(25px,8.2cqh); caret-color:#993c2f; outline:none;
+  background:repeating-linear-gradient(transparent 0 calc(var(--line) - 1px),#657d864a calc(var(--line) - 1px) var(--line)) local;
+}
+#letter :is(textarea,input):focus-visible { box-shadow:inset 0 -1px #56798380 }
+#letter :is(textarea,input)::placeholder { color:#64584993; opacity:1 }
+#letter textarea { resize:none; height:calc(6 * var(--line)); min-height:0; scrollbar-width:thin; scrollbar-color:#6545294d transparent }
+.has-room #letter textarea { background:none }
+#letter input { text-align:right; align-self:flex-end; width:42%; height:var(--line); flex:none }
+#letter footer { display:flex; flex:1 0 auto; align-items:center; justify-content:center; gap:9%; min-height:40px }
+#letter button { display:flex; align-items:center; gap:.35em; font-size:clamp(17px,min(5.4cqw,5.4cqh),35px); color:#8c3929; transform:rotate(-2deg); position:relative }
+#letter button+button { color:#42574c; transform:rotate(1deg) }
+#letter button::after { content:""; position:absolute; inset:85% -4% 0 0; border-top:1.5px solid; border-radius:50%; opacity:.65; transform:rotate(-1deg) }
+#letter button:hover { transform:translateY(-3px) rotate(-4deg) }
+#letter button svg { width:1em; height:1em; stroke-width:1.45 }
+body:not(.has-room)[data-scene=contact] { background:#67412c }
+body:not(.has-room) #letter { box-shadow:0 12px #d8b582,0 18px 50px #1c0c0788 }
+@media (max-aspect-ratio:1/1) {
+  #letter { width:82vw; height:min(59dvh,111vw); top:47% }
+  #letter h2 { font-size:6.4cqw }
+  .postage { width:31cqw; height:16cqw }
+  .letterhead { height:20cqh }
+  #letter textarea { height:calc(7 * var(--line)) }
+}
+@media(max-height:520px) {
+  #letter { top:47%; height:64dvh }
+  .letterhead { height:21cqh }
+  #letter button { font-size:16px }
+}
 output { position:fixed; bottom:14%; left:50%; translate:-50% 0; z-index:10; pointer-events:none; font-size:14px; background:#242320db; color:white; border-radius:32px; padding:9px 20px; white-space:nowrap }
 output:empty { display:none }
 
@@ -160,17 +185,11 @@ output:empty { display:none }
   .intro { left:49.5%; top:21%; font-size:7.8vw }
   .intro p { letter-spacing:.025em }
 
-  .contact-copy { left:12% }
 }
 @media(max-aspect-ratio: 1/1) {
   .intro { left:12%; top:23%; font-size:12vw; color:var(--cream); text-shadow:0 2px 14px #15364770 }
   #home::after { background:linear-gradient(#18365152,#1b37594d 34%,transparent 62%,transparent 79%,#15291e38) }
   .intro p { font-size:2.65vw }
-  .contact-copy { top:18%; left:0; width:100%; text-align:center; color:var(--cream); text-shadow:0 1px 10px #53314385 }
-  .contact-copy h2 { font-size:min(11vw,8vh) }
-  .address { justify-content:center; margin:.5em 0; color:#402334; text-shadow:none }
-  .post { left:50.5% }
-  .contact-copy p { margin:.5em 0 1.2em }
 
   .side { display:none }
 }
@@ -190,7 +209,6 @@ output:empty { display:none }
   #auto::before { left:-2px }
   .side { display:none }
 
-  .contact-copy p { font-size:14px; letter-spacing:.04em }
 }
 @media(max-width:590px) {
   .brand { font-size:0 }
@@ -199,8 +217,6 @@ output:empty { display:none }
   .intro { left:8%; font-size:14.5vw }
   .intro p { font-size:3.4vw; margin-top:1.4em }
 
-  .write { font-size:14px; padding:9px 19px }
-  .address { font-size:16px }
 }
 @media(max-height:540px) and (orientation:landscape) {
   :root { --floor:14px }
@@ -211,10 +227,6 @@ output:empty { display:none }
   .intro { top:20%; font-size:11.6vh; left:51% }
   .intro p { font-size:12px; margin-top:.6em }
 
-  .contact-copy { top:23% }
-  .contact-copy h2 { font-size:12vh }
-  .contact-copy p,.address { margin:.6em 0 }
-  .write { padding:8px 16px; font-size:13px }
 
   .seasons { padding:3px }
   .seasons button { height:33px }
@@ -230,11 +242,6 @@ output:empty { display:none }
   .intro p { font-size:clamp(15px,1.18vw,23px) }
 }
 
-@media(max-height:700px) and (max-width:590px) and (orientation:portrait) {
-
-  .contact-copy { top:16% }
-  .contact-copy p { margin:.2em 0 .8em }
-}
 @media(max-width:360px) {
   :root { --edge:3vw }
   .seasons button { width:12vw }
@@ -285,7 +292,7 @@ body:not(.has-room) #transcript { max-height:62dvh; overflow:auto; pointer-event
 body:not(.has-room) #transcript p { line-height:1.6; font-size:clamp(14px,3vh,18px) }
 /* Only the print is hidden once the WebGL copy is ready. Text and accessible controls
    remain in their original coordinate frame. */
-.has-room .painting .art { visibility:hidden }
+.has-room .painting .art, .art:not([src]) { visibility:hidden }
 .has-room section { transition:opacity .24s,visibility .24s }
 .travelling main section { opacity:0; pointer-events:none; transition:opacity .14s }
 .travelling main section * { pointer-events:none !important }
