@@ -118,7 +118,7 @@ if args.pack:
 if args.branch:
     # Use a temporary Git index so releases never touch the working branch or staged files.
     def git(*params):
-        return subprocess.check_output(["git", *params], cwd=ROOT, text=True).strip()
+        return subprocess.check_output(["git", *params], cwd=ROOT, encoding="utf-8").strip()
 
     ref = "refs/heads/gh/yuanhome"
     if git("branch", "--show-current") != "main":
