@@ -1,8 +1,8 @@
-// Lake and sunset accents live a fraction above the printed cards.
+// Lake accents live just above the standing sleeve.
 window.cardAccents = (T,scene) => {
   'use strict';
   const group = parent => { const g = new T.Group(); parent.add(g); return g; };
-  const garden = group(scene), dusk = group(scene);
+  const garden = group(scene);
   const plain = color => new T.MeshBasicMaterial({color,side:T.DoubleSide});
   function mesh(parent,geometry,material,x=0,y=0,z=0) {
     const object = new T.Mesh(geometry,material);
@@ -123,9 +123,12 @@ window.cardAccents = (T,scene) => {
       const x=((a+(snow?.04:.23)*fall)%1)*width+Math.sin(t*.7+b*11)*32;
       const y=height*(1.06-1.17*fall)+18*Math.sin(d*22+t);
       const drift=Math.max(0,1-Math.hypot(x-px,height-y-py)/130);
-      const size=(snow?1.6:3.8)*(c+.48)*Math.min(1.5,height/720);
-      const hide=(!snow && (i>18 || (x>width*.5 && y>height*.51)));
-      set(leaves,i,x+drift*(x-px),y+drift*(y-height+py),d*160,size,hide?0:snow?size:size*1.53,b*9+t,Math.sin(t+c*9)*1.18,t*d);
+      // Scale all axes as leaves drift into the title area. Flattening only Y
+      // leaves a rotating sliver of the folded leaf visible against the sky.
+      const clearance=Math.max(width*.54-x,height*.55-y);
+      const visibility=snow?1:i>18?0:Math.min(1,Math.max(0,clearance/48));
+      const size=(snow?1.6:3.8)*(c+.48)*Math.min(1.5,height/720)*visibility;
+      set(leaves,i,x+drift*(x-px),y+drift*(y-height+py),d*160,size,snow?size:size*1.53,b*9+t,Math.sin(t+c*9)*1.18,t*d);
     });
     ripples.forEach(([a,b,c,d],i)=>{
       const glint=Math.pow(Math.max(0,Math.sin(5*a+t*(1.1+c))),4);
@@ -134,50 +137,11 @@ window.cardAccents = (T,scene) => {
     for(const o of [leaves,blades,petals,reflections]) o.instanceMatrix.needsUpdate=true;
   }
 
-  // Warm dust in the window light, and drifting dandelion seeds on the hill.
-  const dust=batch(dusk,oval,90,.53), motes=data(dust.count);
-  dust.material.color.set(0xffebb2);
-  const fluff=batch(dusk,new T.PlaneGeometry(),14,.78), wisps=data(fluff.count);
-  function seedTexture() {
-    const c=document.createElement('canvas');
-    c.width=c.height=128;
-    const ctx=c.getContext('2d');
-    ctx.strokeStyle=ctx.fillStyle='#fff9e2';
-    ctx.lineWidth=1.6;
-    ctx.beginPath();ctx.moveTo(35,100);ctx.quadraticCurveTo(63,87,76,48);ctx.stroke();
-    ctx.beginPath();ctx.ellipse(30,103,13,4,-.65,0,Math.PI*2);ctx.fill();
-    for(let i=0;i<24;i++){
-      const a=i*.118-2.75;
-      ctx.beginPath();ctx.moveTo(76,48);ctx.lineTo(76+Math.cos(a)*33,48+Math.sin(a)*33);ctx.stroke();
-    }
-    const map=new T.CanvasTexture(c);
-    map.colorSpace=T.SRGBColorSpace;
-    return map;
-  }
-  fluff.material.map=seedTexture();
-  function atmosphere(t) {
-    motes.forEach(([a,b,c,d],i)=>{
-      const s=(.3+1.45*c)*(.6+.4*Math.sin(d*24+t));
-      set(dust,i,width*a+Math.sin(t*.43+b*17)*27,((b+t*.012)%1)*height,70*d,s,s);
-    });
-    dust.instanceMatrix.needsUpdate=true;
-    if (!dusk.visible) return;
-    wisps.forEach(([a,b,c,d],i)=>{
-      const s=9+28*d;
-      const x=((a+t*.025)%1)*width;
-      const y=height*(.1+((b+t*.016)%1)*.92)+Math.sin(t*.7+c*32)*24;
-      const wind=Math.max(0,1-Math.hypot(x-px,height-y-py)/160);
-      set(fluff,i,x+wind*40,y+wind*38,d*90,s,s,Math.sin(t*.9+b*33)*.47+wind,.42*Math.cos(t+a*8));
-    });
-    fluff.instanceMatrix.needsUpdate=true;
-  }
-
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   let width,height,frame,season,time=0,px=-200,py=-200;
   function size(key,w,h){
     width=w;height=h;
     garden.visible=key==='home';
-    dusk.visible=key==='contact';
     if(!garden.visible){flight=null;return;}
     frame=document.querySelector('#home .painting').getBoundingClientRect();
     const anchor=fly.querySelector('.paper').getBoundingClientRect();
@@ -187,10 +151,16 @@ window.cardAccents = (T,scene) => {
     season=document.body.dataset.season;
     colors();
   }
-  function tick(dt){
+  const opacity=new Map();
+  scene.traverse(obj=>{
+    if(!obj.isMesh||opacity.has(obj.material))return;
+    opacity.set(obj.material,obj.material.opacity);
+    obj.material.transparent=true;
+  });
+  function tick(dt,fade){
+    for(const [material,alpha] of opacity)material.opacity=alpha*fade;
     if(!reduce.matches) time+=dt;
     if(garden.visible){meadow(time);glide(time);}
-    if(dusk.visible)atmosphere(time);
   }
   window.addEventListener('pointermove',e=>{
     if (!reduce.matches) {px=e.clientX;py=e.clientY;}

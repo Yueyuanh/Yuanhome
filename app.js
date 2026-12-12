@@ -5,11 +5,9 @@
   const scenes = all('main section');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const cycle = (i, length) => (i + length) % length;
-  const address = '3117144922@qq.com';
   let scene = 0, toastTimer;
   function toast(message) {
     const output = $('output');
-    ($('dialog[open]') || document.body).append(output);
     output.textContent = message;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => output.textContent = '', 2400);
@@ -32,11 +30,17 @@
     }
     window.dispatchEvent(new Event('framed'));
   }
-  function display() {
+  function display(event) {
     const index = scenes.findIndex(el => '#' + el.id === location.hash);
     scene = Math.max(0,index);
     const id = scenes[scene].id;
-    $('dialog[open]')?.close();
+    // Remember the entry point on this specific history entry, including reloads.
+    if (id === 'contact' && !history.state?.letterFrom && event?.newURL === location.href) {
+      const origin = new URL(event.oldURL).hash;
+      history.replaceState({...history.state,letterFrom:origin==='#works'?'works':'about'},'');
+    }
+    $('.back').ariaLabel = id==='contact' ? (history.state?.letterFrom==='works'?'返回日常':'返回手记') : '上一幕';
+    if(id==='contact' && event) preparePaperSound();
     document.body.dataset.scene = id;
     scenes.forEach((el,i) => {
       el.inert = i !== scene;
@@ -49,14 +53,20 @@
     document.title = ['YueYuanhao','窗边听歌','四季手记','联系我'][scene] + ' · Yuanhome';
     window.dispatchEvent(new Event('framed'));
   }
-  const step = dir => location.hash = scenes[cycle(scene + dir,scenes.length)].id;
+  function step(dir) {
+    if (dir < 0 && location.hash === '#contact' && history.state?.letterFrom === 'works') {
+      location.hash = 'works';
+      return;
+    }
+    location.hash = scenes[cycle(scene + dir,scenes.length)].id;
+  }
   $('.back').onclick = () => step(-1);
   $('.forward').onclick = () => step(1);
   window.addEventListener('hashchange', display);
   window.addEventListener('resize',layout);
   let start;
   $('main').addEventListener('touchstart', e => {
-    start = e.touches.length === 1 && !e.target.closest('button, a, input, canvas') ? e.touches[0] : null;
+    start = e.touches.length === 1 && !e.target.closest('button, a, input, textarea, canvas') ? e.touches[0] : null;
   },{passive:true});
   $('main').addEventListener('touchend', e => {
     if (!start) return;
@@ -69,7 +79,7 @@
     if (e.altKey || e.ctrlKey || e.metaKey || e.target.matches('input,textarea')) return;
     const dir = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
     if (!dir) return;
-    if ($('dialog[open]') || e.defaultPrevented) return;
+    if (e.defaultPrevented) return;
     if (scene === 2 && !e.target.closest('.side')) $(dir > 0 ? '#pageNext' : '#pagePrev').click();
     else step(dir);
   });
@@ -98,7 +108,16 @@
   const fileOf = name => 'assets/audio/' + String(playlist.indexOf(name)+1).padStart(2,'0') + '.mp3';
   const bus = new EventTarget();
   const channels = new Set();
-  let season='summer', song=tracks.summer[0], auto, loading=0, master=.44;
+  // Local calendar months, with December through February in winter.
+  let season=seasons[Math.floor(((new Date().getMonth()+10)%12)/3)];
+  let song=tracks[season][0], auto, loading=0, master=.44;
+  function markSeason(key){
+    document.body.dataset.season = season = key;
+    $('.postage img').src='assets/site/'+key+'.webp';
+    all('[data-key]').forEach(b => b.ariaPressed = String(b.dataset.key===season));
+  }
+  markSeason(season);
+  $('#home .art').src = 'assets/site/'+season+'.webp';
   let live, requested=false, nextSong=song, pending=null, mixer, output, ticker;
   const notify=()=>bus.dispatchEvent(new Event('change'));
   function showPlayer(open) {
@@ -269,8 +288,7 @@
       const dissolve = image.animate([{opacity:0},{opacity:1}],{duration:1150,easing:'ease-in-out'});
       dissolve.finished.then(()=>current.remove());
     } else current.remove();
-    document.body.dataset.season = season = key;
-    all('[data-key]').forEach(b => b.ariaPressed = String(b.dataset.key===season));
+    markSeason(key);
     if (!cycling) {
       if(requested) play(tracks[key][0]);
       else {
@@ -305,52 +323,81 @@
     ],{duration:3300,easing:'ease-in-out'});
   };
 
-  // Mail
-  function openDialog(dialog) {
-    if (dialog.open) return;
-    $('dialog[open]')?.close();
-    dialog.showModal();
+  // Local paper sounds share the user's volume control, independently of playback.
+  let paperContext, rustle, paperCue=0;
+  function preparePaperSound(){
+    if(!window.AudioContext || !master)return;
+    try{
+      const ctx=paperContext ||= mixer || new AudioContext();
+      if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+      if(!rustle){
+        rustle=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.85),ctx.sampleRate);
+        const data=rustle.getChannelData(0);
+        // Uneven friction as the sheet slides across the envelope.
+        let grain=1;
+        for(let i=0;i<data.length;i++){
+          if(i%Math.round(ctx.sampleRate*.006)===0)grain=.32+Math.random()*.9;
+          data[i]=(Math.random()*2-1)*grain;
+        }
+      }
+      paperCue=1;
+      if(reduce.matches||!document.body.classList.contains('has-room'))paperSound(1);
+    }catch{ paperCue=0; }
   }
-  all('dialog').forEach(dialog => {
-    dialog.querySelector('.close').onclick = () => dialog.close();
-    dialog.onclick = e => {
-      const r = dialog.getBoundingClientRect();
-      if (e.target === dialog && (e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)) dialog.close();
-    };
-  });
-  async function copy(text,message) {
-    try { await navigator.clipboard.writeText(text); }
-    catch {
-      const field = document.createElement('textarea');
-      field.value = text;
-      ($('dialog[open]')||document.body).append(field);
-      field.select();
-      const ok = document.execCommand('copy');
-      field.remove();
-      if (!ok) { window.prompt('请手动复制', text); return; }
+  function paperSound(progress){
+    if(!paperCue)return;
+    if(progress<0||!master){paperCue=0;return;}
+    const ctx=paperContext;
+    function stroke(delay,duration,hz,level,rate){
+      const source=ctx.createBufferSource(), filter=ctx.createBiquadFilter(), gain=ctx.createGain();
+      const t=ctx.currentTime+delay;
+      source.buffer=rustle;
+      source.playbackRate.value=rate;
+      filter.type='bandpass'; filter.Q.value=.94;
+      filter.frequency.setValueAtTime(hz,t);
+      filter.frequency.exponentialRampToValueAtTime(hz*.44,t+duration);
+      gain.gain.setValueAtTime(0,t);
+      gain.gain.linearRampToValueAtTime(level*master,t+duration*.13);
+      gain.gain.exponentialRampToValueAtTime(Math.max(.00001,level*master*.29),t+duration*.53);
+      gain.gain.exponentialRampToValueAtTime(.00001,t+duration);
+      source.connect(filter).connect(gain).connect(ctx.destination);
+      source.start(t,Math.random()*.08,duration);
     }
-    toast(message);
+    if(paperCue===1&&progress>=.17){
+      stroke(0,.063,1450,.28,1);
+      stroke(.044,.115,3300,.23,1.12);
+      stroke(.12,.56,2200,.19,.82);
+      stroke(.26,.084,4200,.095,1.08);
+      paperCue=2;
+    }
+    if(paperCue===2&&progress>=.54){
+      stroke(.015,.69,2700,.18,.83);
+      stroke(.14,.37,1350,.25,.75);
+      stroke(.29,.09,3200,.072,1.05);
+      stroke(.37,.32,4100,.08,1.05);
+      paperCue=0;
+    }
   }
-  $('#copy').onclick = () => copy(address,'邮箱地址已复制');
-  $('.post').onclick = $('.write').onclick = () => openDialog($('#letter'));
-  const form = $('#letter form');
-  $('#copyDraft').onclick = () => {
-    const draft = [form.subject.value,form.message.value].join('\n\n').trim();
-    if (draft) copy(draft,'草稿已复制');
-    else toast('先写点什么吧');
-  };
-  form.onsubmit = e => {
+
+  const form=$('#letter');
+  $('#sentDate').textContent=new Date().toLocaleDateString('sv-SE').replaceAll('-','.');
+  form.onsubmit=e=>{
     e.preventDefault();
-    const subject = encodeURIComponent(form.subject.value.trim());
-    const body = encodeURIComponent(form.message.value.trim());
-    if (!subject || !body) { toast('请填写主题和正文'); return; }
-    location.href = 'mailto:'+address+'?subject='+subject+'&body='+body;
-    toast('请在邮件应用中确认发送');
+    const mode=e.submitter?.value||'signed';
+    const message=form.elements.message.value.trim();
+    const signature=mode==='signed'?form.elements.signature.value.trim():'';
+    if(!message){form.elements.message.focus();return toast('先写几句话吧');}
+    if(mode==='signed'&&!signature){form.elements.signature.focus();return toast('请留下署名，或选择匿名寄出');}
+    // A future delivery adapter can claim this event with preventDefault().
+    const unhandled=form.dispatchEvent(new CustomEvent('yuanhome:send',{
+      bubbles:true,cancelable:true,detail:{mode,message,signature}
+    }));
+    if(unhandled)toast('寄信功能尚未接通，信件未发送');
   };
   // The physical turntable and the persistent music player use one audio source.
   const idle={paused:true,currentTime:0,duration:0};
   const room = window.listening = {
-    get audio(){return live?.audio || idle;}, get playing(){return requested;}, bus, toggle, skip, get index(){ return playlist.indexOf(song); },
+    get audio(){return live?.audio || idle;}, paperSound, get playing(){return requested;}, bus, toggle, skip, get index(){ return playlist.indexOf(song); },
     get season(){ return seasons.find(k=>tracks[k].includes(song)); },
     get title(){ return song.split('/').pop().replace(/\.mp3$/,'').split('-爱尔兰')[0].replace(/^form the beginning/, 'From the beginning'); },
     seek(amount) {

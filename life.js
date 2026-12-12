@@ -142,7 +142,7 @@
   }
   const scene=new T.Scene();
   scene.background=new T.Color(0x422820);
-  const lens=new T.PerspectiveCamera(37,1,.05,70);
+  const lens=new T.PerspectiveCamera(37,1,.35,48);
   const ray=new T.Raycaster();
   const room=group(scene), desk=group(scene), journal=group(scene);
   let width,height,portrait,reading,active=false,started=false,frameId=0,last=0;
@@ -163,6 +163,7 @@
       box(parent,tableMats[(i+8)%4],25,.22,1.243,0,-.11,i*1.25);
     }
   }
+  let outside;
   function buildWindow(){
     const plaster=texture(512,512,(c,w,h)=>{
       c.fillStyle='#566056';c.fillRect(0,0,w,h);tooth(c,w,h,14);
@@ -170,8 +171,8 @@
     const wall=wood(plaster);
     box(room,wall,16,12,.25,-9.25,3,-3.36);
     box(room,wall,11,12,.25,11.75,3,-3.36);
-    box(room,wall,8,.95,.25,2.5,.055,-3.36);
-    box(room,wall,8,4,.25,2.5,7.7,-3.36);
+    box(room,wall,7.5,.95,.25,2.5,.055,-3.36);
+    box(room,wall,7.5,4,.25,2.5,7.7,-3.36);
     for (const x of [-1.28,1.27,4.8,6.25]){
       box(room,dark,.15,7,.31,x,3.4,-3.14);
       box(room,wood(oak),.045,7,.15,x-.074,3.4,-3.04);
@@ -189,14 +190,7 @@
       cyl(room,brass,.038,.14,x,3.4,-2.67);
     }
     // A distant landscape behind the window mullions creates real parallax.
-    const outside=texture(2048,1024,(c,w,h)=>{
-      picture(c,views.summer,0,0,w,h);
-      c.fillStyle='#ffce7770';c.fillRect(0,0,w,h);
-      const light=c.createLinearGradient(0,0,w,h*.4);
-      light.addColorStop(0,'#fff7db11');light.addColorStop(.75,'#fff0b955');light.addColorStop(1,'#ffdc8cbb');
-      c.fillStyle=light;c.fillRect(0,0,w,h);
-    });
-    plane(room,basic(0xffffff,{map:outside}),23,11.5,1.3,2.72,-9);
+    outside=plane(room,basic(0xffffff),23,11.5,1.3,2.72,-9);
     // A narrow floating shelf and cloth-bound spines.
     box(room,dark,6.5,.11,.61,-4.75,2.95,-2.95);
     const covers=[0x81452e,0xb5a17b,0x243833,0xd9bc86,0x56443d];
@@ -205,6 +199,17 @@
       box(room,paint(covers[i%5]),.2,h,.49,x,3+h/2,-2.96);
       box(room,brass,.13,.024,.01,x,3.22,-2.71);
     }
+  }
+  function windowView(key){
+    outside.material.map?.dispose();
+    outside.material.map=texture(1536,768,(c,w,h)=>{
+      picture(c,views[key],0,0,w,h);
+      c.fillStyle='#ffce7770';c.fillRect(0,0,w,h);
+      const light=c.createLinearGradient(0,0,w,h*.4);
+      light.addColorStop(0,'#fff7db11');light.addColorStop(.75,'#fff0b955');light.addColorStop(1,'#ffdc8cbb');
+      c.fillStyle=light;c.fillRect(0,0,w,h);
+    });
+    outside.material.needsUpdate=true;
   }
 
   function plant(){
@@ -292,7 +297,7 @@
     deck.userData.hit='play';
     ao(deck,6.1,4.8,0,0);
     for(const x of [-1.72,1.72])for(const z of [-1.32,1.32])cyl(deck,coal,.24,.146,x,.073,z);
-    box(deck,wood(walnut),4.24,.37,3.38,0,.307,0);
+    box(deck,wood(walnut),4.24,.348,3.38,0,.296,0);
     box(deck,bronze,4.24,.04,3.38,0,.49,0);
     box(deck,paint(0xcebea3),4.08,.05,3.22,0,.526,0);
     const patina=texture(256,64,(c,w,h)=>{
@@ -420,12 +425,13 @@
   // This book, its desk accessories, the envelope and the postcard are never
   // swapped for separate room scenes. Every view uses the same world coordinates.
   let closedShadow;
-  const hinge=group(journal,0,.37,0);
-  const binding=group(hinge,0,-.37,0);
+  const pivot=.254;
+  const hinge=group(journal,0,pivot,0);
+  const binding=group(hinge,0,-pivot,0);
   const accents=group(scene);
   accents.rotation.x=-PI/2;
   const effects=window.cardAccents(T,accents);
-  let lake,post,sealLid,pocket,foilPen,artKey,seasonFade=1;
+  let lake,post,sealLid,pocket,seal,foilPen,artKey,seasonFade=1;
   const inks=new Map();
   function inkFor(view){
     if(!inks.has(view)){
@@ -436,17 +442,38 @@
     }
     return inks.get(view);
   }
-  function makeEnvelope(x,z,w,y){
+  function makeEnvelope(x,z){
     const paper=group(room,x,0,z);
     paper.userData.hit='contact';
-    const bed=box(paper,ivory,1,y-.005,1,0,y/2,0);
-    const image=plane(paper,basic(0xffffff,{map:inkFor('contact')}),1,1,0,y,0,true);
-    ao(paper,w*1.48,w*.98,0,0);
-    return {paper,bed,image,w,y,id:'contact'};
+    box(paper,paint(0xc8a573),1.76,.044,1.04,0,.022,0);
+    const stock=texture(1024,1024,(c,w,h)=>{
+      const light=c.createLinearGradient(0,0,w,h);
+      light.addColorStop(0,'#fff9e6');light.addColorStop(.74,'#fff5db');light.addColorStop(1,'#f3dfb9');
+      c.fillStyle=light;c.fillRect(0,0,w,h);
+      tooth(c,w,h,13);
+    });
+    const sheet=plane(paper,basic(0xffffff,{map:stock}),1,1,0,.05,0,true);
+    const rule=texture(8,128,(c,w,h)=>{
+      c.fillStyle='#657d8655';c.fillRect(0,h-4,w,4);
+    });
+    rule.wrapT=T.RepeatWrapping;
+    const lines=plane(sheet,basic(0xffffff,{map:rule,transparent:true,depthWrite:false}),1,1,0,0,.001);
+    const message=$('#letter textarea');
+    function alignLines(){
+      const lineHeight=parseFloat(getComputedStyle(message).lineHeight);
+      const rows=message.clientHeight/lineHeight;
+      rule.repeat.y=rows;
+      rule.offset.y=1-rows-message.scrollTop/lineHeight;
+      wake();
+    }
+    message.addEventListener('scroll',alignLines);
+    const shadow=ao(paper,1.91,1.27,0,0,.065,.86);
+    ao(paper,2.53,1.66,0,0);
+    return {paper,sheet,shadow,w:1.54,lines,alignLines};
   }
   function stationery(){
-    post=makeEnvelope(4.585,1.68,1.64,.049);
-    const half=(post.w+.12)/2;
+    post=makeEnvelope(4.585,1.68);
+    const half=.88;
     function panel(parent,vertices,color){
       const geo=new T.BufferGeometry();
       geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
@@ -454,38 +481,54 @@
       const panel=put(parent,geo,paint(color,{side:T.DoubleSide}),0,0,0);
       return panel;
     }
-    sealLid=group(post.paper,0,.073,0);
-    pocket=group(post.paper,0,.06,0);
+    sealLid=group(post.paper,0,.073,-.52);
+    pocket=group(post.paper,0,.06,.52);
+    pocket.scale.z=1.04;
     // A triangular letter flap overlaps two lower folds when shut.
     panel(sealLid,[-half,0,0, 0,0,.69, half,0,0],0xf1d7aa);
     panel(pocket,[-half,0,0, -half,0,-1, 0,0,-.37],0xe3c398);
     panel(pocket,[half,0,0, 0,0,-.37, half,0,-1],0xefd2a6);
     panel(pocket,[-half,0,0, 0,0,-.37, half,0,0],0xe8c597);
-    const wax=paint(0x992d20,{roughness:.43});
-    cyl(sealLid,wax,.122,.045,0,.025,.57,.131);
-    ring(sealLid,wax,.098,.014,0,.05,.57);
+    const edging=texture(1200,32,(c,w,h)=>{
+      c.fillStyle='#f6dfb3';c.fillRect(0,0,w,h);
+      for(let i=0;i<28;i++){
+        c.save();c.translate(i*46-15,0);c.transform(1,0,-.62,1,0,0);
+        c.fillStyle=i%2?'#ab4937':'#456063';c.fillRect(0,0,24,h);c.restore();
+      }
+      tooth(c,w,h,14);
+    });
+    plane(post.paper,wood(edging),1.7,.026,0,.063,.49,true);
+    seal=group(post.paper,0,.075,.05);
+    const wax=paint(0x972e21,{roughness:.43});
+    cyl(seal,wax,.119,.034,0,.017,0,.128,32);
+    ring(seal,wax,.096,.013,0,.035,0);
+    ring(seal,paint(0xb24c2d),.077,.002,0,.036,0);
     const stamp=texture(128,128,c=>{
       c.font='italic 88px Georgia';c.fillStyle='#ffbf82';c.fillText('Y',32,94);
     });
-    plane(sealLid,basic(0xffffff,{map:stamp,transparent:true}),.17,.17,0,.049,.57,true);
+    plane(seal,basic(0xffffff,{map:stamp,transparent:true,depthWrite:false}),.17,.17,0,.038,0,true);
     foilPen=pencil(room,3.56,1.64,-.065);
   }
   function framePrint(card){
-    const r=$('#'+card.id+' .painting').getBoundingClientRect();
+    // Project the paper exactly under the native text fields at the final pose.
+    const r=$(card===lake?'#home .painting':'#letter').getBoundingClientRect();
     const scale=card.w/r.width,h=r.height*scale;
-    card.image.scale.set(card.w,h,1);
     card.unit=scale;
     const dx=((width-r.width)/2-r.left)*scale;
     const dy=((height-r.height)/2-r.top)*scale;
     if(card===lake){
+      card.image.scale.set(card.w,h,1);
       card.blend.scale.copy(card.image.scale);
       card.center=card.image.position.clone().add(vec(dx,-dy,0));
     }else{
-      card.bed.scale.set(card.w+.12,card.y-.005,h+.12);
-      sealLid.position.z=-(h+.12)/2;
-      pocket.position.z=(h+.12)/2;
-      sealLid.scale.z=pocket.scale.z=h+.12;
-      card.center=vec(card.paper.position.x+dx,card.y,card.paper.position.z+dy);
+      card.h=h;
+      card.z=.204-h/2;
+      card.center=vec(card.paper.position.x+dx,.092,card.paper.position.z+card.z+dy);
+      const text=$('#letter textarea').getBoundingClientRect();
+      card.lines.scale.set(text.width/r.width,text.height/r.height,1);
+      card.lines.position.x=(text.left-r.left+text.width/2)/r.width-.5;
+      card.lines.position.y=.5-(text.top-r.top+text.height/2)/r.height;
+      card.alignLines();
     }
   }
   function setSeason(){
@@ -500,6 +543,7 @@
     }
     artKey=key;
     lake.image.material.map=inkFor(key);
+    windowView(key);
   }
   function coverLettering(){
     const foil=texture(540,760,(c,w,h)=>{
@@ -574,9 +618,59 @@
       for(let i=0;i<uv.count;i++) uv.setX(i,1-uv.getX(i));
       mat.side=T.BackSide;
     }
-    const obj=put(journal,geo,mat,0,.23,0);
+    const obj=put(journal,geo,mat,0,.24,0);
     obj.frustumCulled=false;
     return obj;
+  }
+  let foldSpine;
+  function makeSpine(){
+    // Sweep the cloth between the two cover edges about the same pivot as the boards.
+    const radius=pivot-.0135;
+    const wrap=texture(256,1280,(c,w,h)=>{
+      c.fillStyle='#24463c';c.fillRect(0,0,w,h);
+      for(let i=0;i<w;i+=4){c.fillStyle='#ffdf9c11';c.fillRect(i,0,1,h);}
+      c.fillStyle='#c5a575';
+      for(const y of [72,89,242,1038,1191,1208]) c.fillRect(0,y,w,6);
+      c.translate(w*.5,h*.5);c.rotate(PI/2);
+      c.textAlign='center';c.font='italic 74px Georgia';c.fillText('Journal',0,23);
+      tooth(c,w,h,19);
+    });
+    const bound=new T.CylinderGeometry(radius,radius,H+.21,36,1,false,PI,PI);
+    const spine=put(journal,bound,wood(wrap),0,pivot,0);
+    spine.rotation.x=-PI/2;
+    spine.frustumCulled=false;
+    const pos=bound.attributes.position;
+    const arc=Array.from({length:pos.count},(_,i)=>{
+      const x=pos.getX(i),z=pos.getZ(i);
+      return x||z ? Math.atan2(Math.abs(x),-z) : null;
+    });
+    // The recessed stitching remains visible between the open leaves.
+    const seam=group(journal);
+    box(seam,paint(0x5b4835),.064,.032,H+.02,0,.221,0);
+    const thread=paint(0xd6b884);
+    for(let i=-6;i<=6;i++){
+      const z=i*.29;
+      tube(seam,thread,.007,[[-.037,.247,z-.012],[0,.25,z],[.037,.247,z+.012]]);
+    }
+    let previous=-1;
+    return opening=>{
+      if(previous===opening)return;
+      previous=opening;
+      hinge.rotation.z=-PI*(1-opening);
+      spine.visible=opening<.999;
+      seam.visible=opening>.88;
+      // Flatten the leaves before the two halves of the text block meet.
+      left.scale.y=right.scale.y=.045+.955*ease(opening/.42);
+      if(!spine.visible)return;
+      arc.forEach((angle,i)=>{
+        if(angle===null)return;
+        const a=angle*(1-opening);
+        pos.setX(i,-radius*Math.sin(a));
+        pos.setZ(i,-radius*Math.cos(a));
+      });
+      pos.needsUpdate=true;
+      bound.computeVertexNormals();
+    };
   }
   function buildBook(){
     closedShadow=ao(journal,8.7,5.6,0,0,.014,.91);
@@ -594,12 +688,14 @@
       box(block,edge,W-.018,.126,H-.012,s*(W/2+.014),.16,0);
       for(let i=0;i<4;i++)box(block,ivory,W,.006,H+.008*i,s*(W/2+.006*i),.229-i*.026,0);
     }
-    box(journal,wood(cloth),.178,.17,H+.19,0,.097,0);
+    foldSpine=makeSpine();
     coverLettering();
     box(journal,paint(0xab412a),.148,.015,.58,.22,.13,H/2+.21);
     left=sheet(true);right=sheet();front=sheet();back=sheet(true);
     binding.add(left);
     left.castShadow=right.castShadow=false;
+    front.material.shadowSide=T.DoubleSide;
+    back.castShadow=false;
     bend(left,1,0);bend(right,0,0);
     refreshPages();
   }
@@ -617,15 +713,17 @@
     const wave=Math.sin(PI*p);
     for(let j=0;j<=M;j++){
       const v=j/M;
-      let x=0,y=.002+lift;
+      let x=.026*Math.cos(PI*p),y=.002+lift;
       for(let i=0;i<=N;i++){
         const u=i/N;
         if(i>0){
-          const slope=.108*Math.cos(PI*u)*Math.cos(PI*p);
+          // Integrate at segment midpoints so the outer edge returns to its
+          // original height instead of cutting through the underlying paper.
+          const slope=.108*Math.cos(PI*(i-.5)/N)*Math.cos(PI*p);
           const curl=wave*(1.16*(.52-u)+corner*(v-.5)*u*.81);
           const angle=PI*p+curl+slope;
-          x+=Math.cos(angle)*W/N;
-          y+=Math.sin(angle)*W/N;
+          x+=Math.cos(angle)*(W-.026)/N;
+          y+=Math.sin(angle)*(W-.026)/N;
         }
         pos.setXYZ(j*(N+1)+i,x,y,(v-.5)*H+.084*corner*wave*u*u);
       }
@@ -644,7 +742,7 @@
     if(!turn)return;
     turn.from=turn.p;
     turn.target=Number(commit===(turn.dir>0));
-    turn.duration=reduce.matches?0:.29+.58*Math.abs(turn.target-turn.from);
+    turn.duration=reduce.matches?0:.34+.92*Math.abs(turn.target-turn.from);
     turn.elapsed=0;
     wake();
   }
@@ -684,32 +782,45 @@
   }
 
   let yaw=-.04,rise=0,zoom=1,pan=0,lookX=0,lookY=0,targetX=0,targetY=0,lights,coffee;
-  let view=null,destination=null,travel=null;
+  let view=null,destination=null,travel=null,accentFade=0;
   const mix=(a,b,k)=>a+(b-a)*k;
   function ease(n){const k=clamp(n);return k*k*(3-2*k);}
   const bookSize=.535,deskX=.56,deskZ=4.58;
   const penOffset={x:0,z:0};
   // Position as a function of progress, so redirects can reverse the same path.
   function arrange(book,mail){
-    const slide=ease(book/.58),opening=ease((book-.48)/.51);
+    const slide=ease(book/.49),opening=ease((book-.38)/.61);
     journal.userData.hit='book';
     journal.position.set(mix(1.61,deskX,slide),.014*Math.sin(PI*slide),mix(1.48,deskZ,slide));
     journal.rotation.y=-.097*(1-slide);
     journal.scale.setScalar(bookSize);
-    hinge.rotation.z=-PI*(1-opening);
+    foldSpine(opening);
     closedShadow.scale.x=.54+.46*opening;
     closedShadow.position.x=1.35*(1-opening);
-    foilPen.position.set(mix(3.53,deskX+1.877+penOffset.x,slide),.049-.021*slide,mix(1.59,deskZ+.28+penOffset.z,slide));
-    foilPen.rotation.y=mix(-.055,-.16,slide);
+    const writing=ease((mail-.18)/.55);
+    const penZ=mix(1.59,post.center.z+.57,writing);
+    foilPen.position.set(mix(3.53,deskX+1.877+penOffset.x,slide),.049-.021*slide,mix(penZ,deskZ+.28+penOffset.z,slide));
+    foilPen.rotation.y=mix(-.055+.15*writing,-.16,slide);
     foilPen.scale.setScalar(1-slide*(1-bookSize));
-    const flap=ease((mail-.12)/.41),pouch=ease((mail-.33)/.43);
-    sealLid.rotation.x=-flap*2.91;
-    pocket.rotation.x=pouch*3.11;
-    sealLid.position.y=.073+.06*flap;
-    // Lift the print slightly once its two flaps are clear.
-    const lift=.052*ease((mail-.73)/.23);
-    post.image.position.y=post.y+lift;
-    post.center.y=post.image.position.y;
+    const unseal=ease((mail-.13)/.18),flap=ease((mail-.21)/.30);
+    seal.position.z=mix(.05,.344,unseal);
+    seal.position.y=mix(.075,.062,unseal)+.083*Math.sin(unseal*PI);
+    seal.rotation.y=-.18*unseal;
+    sealLid.rotation.x=-flap*PI;
+    sealLid.position.y=.073-.036*ease((mail-.45)/.06);
+    // Pull the letter out through the top, lift it clear, then settle it over
+    // the pocket. Leave the folded sides, airmail border and seal in view.
+    const pull=ease((mail-.5)/.18),lift=ease((mail-.68)/.07),settle=ease((mail-.74)/.26);
+    const length=mix(.87,post.h,settle);
+    post.sheet.scale.set(post.w,length,1);
+    post.sheet.position.z=mix(-.99*pull,post.z,settle);
+    post.sheet.position.y=.05+.042*lift+.042*Math.sin(settle*PI);
+    post.shadow.visible=lift>.45;
+    post.shadow.scale.y=length/.91;
+    post.shadow.position.z=post.sheet.position.z+.025;
+    post.shadow.material.opacity=.84*lift;
+    if(destination!=='contact')music.paperSound(-1);
+    else if(view==='contact')music.paperSound(mail);
   }
   function hubPose(){
     const dist=Math.max(10.38,portrait?6.35*height/width:12.24*height/width)/zoom;
@@ -731,6 +842,7 @@
     return {x,y,z,dist:card.unit*height/(2*Math.tan(fov*PI/360)),
       az:upright?sleeve.rotation.y:0,el:upright?-card.paper.rotation.x:PI/2,fov};
   }
+  const travelTime={home:2.15,about:2.85,contact:2.95};
   function startRoute(next){
     // Each close-up has a path to the listening position. Switching between
     // two close-ups first returns to that position, even mid-gesture.
@@ -742,14 +854,14 @@
       const from=travel?.amount??(view==='works'?0:1);
       if(!from||view==='works')view=next;
       const to=view===next&&next!=='works'?1:0;
-      travel={from,to,amount:from,elapsed:0,duration:Math.max(.18,Math.abs(to-from)*(view==='about'?1.58:1.43))};
+      travel=from===to?null:{from,to,amount:from,elapsed:0,duration:Math.abs(to-from)*travelTime[view]};
     }
     document.body.classList.toggle('travelling',!!travel);
     renderer.shadowMap.needsUpdate=true;
   }
   function setResolution(){
-    const budget=travel?1150000:3200000;
-    const ratio=Math.min(2,Math.max(devicePixelRatio,reading?1.4:1.18),Math.sqrt(budget/(width*height)));
+    // Keep a single drawing buffer through camera moves. Resizing clears WebGL.
+    const ratio=Math.min(2,Math.max(devicePixelRatio,1.32),Math.sqrt(2800000/(width*height)));
     if(canvas.width!==Math.floor(width*ratio)||canvas.height!==Math.floor(height*ratio)){
       renderer.setDrawingBufferSize(width,height,ratio);
     }
@@ -758,16 +870,16 @@
     if(!travel)return;
     travel.elapsed+=dt;
     const p=reduce.matches?1:clamp(travel.elapsed/travel.duration);
-    travel.amount=mix(travel.from,travel.to,ease(p));
+    travel.amount=mix(travel.from,travel.to,p);
     if(p<1)return;
     if(travel.to===0&&destination!=='works'){
       view=destination;
-      travel={from:0,to:1,amount:0,elapsed:0,duration:view==='about'?1.48:1.3};
+      travel={from:0,to:1,amount:0,elapsed:0,duration:travelTime[view]};
+      effects.size(view,width,height);
     }else{
       view=destination;
       travel=null;
       document.body.classList.remove('travelling');
-      setResolution();
       effects.size(view,width,height);
     }
   }
@@ -778,11 +890,16 @@
     const hub=hubPose(),end=view==='works'?hub:destinationPose(view);
     // Rise above the taller props before traversing the table.
     const upright=view==='home';
-    const over=ease(p/(upright?.84:.72)),pitch=ease(p/.82);
+    const reach=view==='about'?.59:upright?.84:.72;
+    const over=ease(p/reach),pitch=ease(p/.82);
     const target=vec(mix(hub.x,end.x,over),mix(hub.y,end.y,over),mix(hub.z,end.z,over));
+    if(view==='contact')target.z-=.29*ease((p-.51)/.22)*(1-ease((p-.78)/.19));
     const az=mix(hub.az,end.az,pitch),el=mix(hub.el,end.el,pitch);
-    const d=view==='about'||upright?mix(hub.dist,end.dist,p):mix(hub.dist,end.dist,ease((p-.22)/.78));
+    const d=mix(hub.dist,end.dist,ease(view==='contact'?(p-.22)/.78:p));
     lens.fov=mix(hub.fov,end.fov,pitch);
+    // Reserve precision for thin layers on the record, sleeve, book and letter.
+    lens.near=clamp(d*.12,.04,1.1);
+    lens.far=Math.max(40,d+22);
     lens.updateProjectionMatrix();
     lens.position.set(target.x+Math.sin(az)*Math.cos(el)*d,target.y+d*Math.sin(el),target.z+Math.cos(az)*Math.cos(el)*d);
     if(upright)lens.up.set(0,1,0);
@@ -792,9 +909,10 @@
     sun.color.set(0xffdc9c).lerp(readingTint,book);
     sun.intensity=mix(2.81,1.49,book);
     bulb.intensity=lampOn?11*(1-book):0;
-    accents.visible=!travel&&(view==='home'||view==='contact');
+    accentFade=ease((p-.84)/.16);
+    accents.visible=accentFade>0&&view==='home';
     if(accents.visible){
-      const u=(view==='home'?lake:post).unit;
+      const u=lake.unit;
       accents.quaternion.copy(lens.quaternion);
       accents.position.set(-width*u/2,-height*u/2,.001).applyQuaternion(lens.quaternion).add(target);
       accents.scale.set(u,u,.000006);
@@ -936,13 +1054,15 @@
   function draw(now){
     frameId=0;
     if(!active||document.hidden||ctx.isContextLost())return;
-    const dt=last?Math.min((now-last)/1000,.12):.016;
+    const dt=last?clamp((now-last)/1000,0,.08):.016;
     last=now;
     const follow=1-Math.exp(-dt*6);
     lookX+=(targetX-lookX)*follow;
     lookY+=(targetY-lookY)*follow;
     if((travel&&(view==='about'||view==='contact'))||turn||grab)renderer.shadowMap.needsUpdate=true;
     advanceRoute(dt);
+    setResolution();
+    if(travel)sleeve.position.y=0;
     camera();
     if(!travel&&reading)updatePage(dt);
     if(seasonFade<1){
@@ -950,9 +1070,9 @@
       lake.blend.material.opacity=1-ease(seasonFade);
       lake.blend.visible=seasonFade<1;
     }
-    if(accents.visible)effects.tick(dt);
+    if(accents.visible)effects.tick(dt,accentFade);
     const playing=music.playing;
-    if(!accents.visible){
+    if(!accents.visible && (travel||view!=='contact')){
       updateCover();
       if(changing>0 || Math.abs(Number(playing)-spinning)>.001)renderer.shadowMap.needsUpdate=true;
       spinning+=(Number(playing)-spinning)*(reduce.matches?1:follow);
@@ -964,9 +1084,9 @@
       sleeve.position.y=travel?0:.28*Math.sin(changing*PI);
     }
     renderer.render(scene,lens);
-    const roomMoving=!reading&&!accents.visible&&(changing>0||Math.abs(spinning-Number(playing))>.001||(playing&&!reduce.matches));
+    const roomMoving=view==='works'&&(changing>0||Math.abs(spinning-Number(playing))>.001||(playing&&!reduce.matches));
     if(travel||turn?.target!=null||seasonFade<1||roomMoving||
-      (accents.visible&&!reduce.matches&&!$('dialog[open]'))||
+      (accents.visible&&!reduce.matches)||
       Math.abs(targetX-lookX)+Math.abs(targetY-lookY)>.001)wake();
   }
   function wake(){
@@ -996,11 +1116,10 @@
     setSeason();
     refreshPages();
     startRoute(id);
-    setResolution();
-    effects.size(id,width,height);
+    effects.size(view,width,height);
     renderer.shadowMap.needsUpdate=true;
     canvas.tabIndex=reading||id==='works'?0:-1;
-    canvas.ariaLabel=reading?'拖动书页或按左右键翻页':id==='works'?'拖动环视，滚轮缩放。点击唱盘播放，转动唱片调整进度，拖动封套换歌。':'湖畔插画';
+    canvas.ariaLabel=reading?'拖动书页或按左右键翻页':id==='works'?'拖动环视，滚轮缩放。点击唱盘播放，转动唱片调整进度，拖动封套换歌。':id==='contact'?'书桌上的信纸和信封':'湖畔插画';
     wake();
   }
   ready.then(()=>{
@@ -1011,14 +1130,16 @@
     $('#pagePrev').onclick=()=>flip(-1);
     $('#pageNext').onclick=()=>flip(1);
     started=true;
-    document.body.classList.add('has-room','three-ready');
     window.addEventListener('framed',resize);
     document.addEventListener('visibilitychange',wake);
-    document.addEventListener('close',wake,true);
     reduce.addEventListener('change',wake);
     music.bus.addEventListener('change',wake);
     canvas.addEventListener('webglcontextlost',()=>document.body.classList.remove('has-room','three-ready','travelling'));
     canvas.addEventListener('webglcontextrestored',()=>{document.body.classList.add('has-room','three-ready');resize();});
     resize();
+    // Paint the first WebGL frame before hiding the HTML fallback.
+    cancelAnimationFrame(frameId);
+    draw(performance.now());
+    document.body.classList.add('has-room','three-ready');
   });
 })();

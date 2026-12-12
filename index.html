@@ -7,7 +7,6 @@
   <title>YueYuanhao · Yuanhome</title>
   <meta name="description" content="YueYuanhao 的湖畔小屋，听音乐，翻手记，看湖边的四季。">
   <link rel="icon" href="assets/site/house.svg">
-  <link rel="preload" as="image" href="assets/site/summer.webp">
   <link rel="stylesheet" href="styles.css">
   <script defer src="app.js"></script>
   <script defer src="assets/vendor/three.min.js"></script>
@@ -15,13 +14,10 @@
   <script defer src="assets/site/views.js"></script>
   <script defer src="life.js"></script>
 </head>
-<body data-scene="home" data-season="summer">
+<body data-scene="home">
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
-    <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
-    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
-    <symbol id="copyIcon" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4q0-1-2-1H5Q3 3 3 5v9q0 2 2 2"/></symbol>
     <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="m3 6 9 7 9-7"/></symbol>
     <symbol id="spring" viewBox="0 0 24 24"><path d="M12 21v-8C12 6 18 4 22 4q0 10-10 10C12 7 6 7 2 7c0 6 4 9 10 9"/></symbol>
     <symbol id="summer" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.2 2.2m11.6 11.6L20 20M4 20l2.2-2.2M17.8 6.2 20 4"/></symbol>
@@ -48,7 +44,7 @@
   <main>
     <section id="home" class="active" aria-label="湖畔">
       <div class="painting">
-        <img class="art" src="assets/site/summer.webp" alt="树下的少年和黑猫望向湖对岸，山脚有一间红屋子。">
+        <img class="art" alt="树下的少年和黑猫望向湖对岸，山脚有一间红屋子。">
         <a href="#works" class="house target" aria-label="进入红屋听歌角"><span>进入听歌角 <svg><use href="#arrow"/></svg></span></a>
         <button class="cat target" aria-label="摸摸黑猫"><span>喵呜～</span></button>
       </div>
@@ -62,7 +58,7 @@
       </div>
       <div class="seasons glass" role="group" aria-label="切换季节">
         <button data-key="spring"><svg><use href="#spring"/></svg>春</button>
-        <button data-key="summer" aria-pressed="true"><svg><use href="#summer"/></svg>夏</button>
+        <button data-key="summer"><svg><use href="#summer"/></svg>夏</button>
         <button data-key="autumn"><svg><use href="#autumn"/></svg>秋</button>
         <button data-key="winter"><svg><use href="#winter"/></svg>冬</button>
         <button id="auto" aria-label="四季自动轮播与随机音乐" aria-pressed="false" title="四季轮播 · 随机音乐"><svg><use href="#repeat"/></svg></button>
@@ -91,19 +87,27 @@
       </div>
     </section>
 
-    <section id="contact" aria-label="联系我" inert>
-      <div class="painting">
-        <img class="art" src="assets/site/contact.webp" alt="一封盖着火漆印的信，悬在晚霞中的红色邮筒上方。">
-        <button class="post target" title="写信给我" aria-label="打开信纸"><span>写封信 <svg><use href="#mail"/></svg></span></button>
-      </div>
-      <div class="contact-copy">
-        <h2>Dear friend,</h2>
-        <p>聊聊机器人，交换灵感，或是打个招呼。</p>
-        <button class="write"><svg><use href="#mail"/></svg>写信给我</button>
-        <div class="address"><a href="mailto:3117144922@qq.com">3117144922@qq.com</a>
-          <button id="copy" aria-label="复制邮箱地址" title="复制邮箱"><svg><use href="#copyIcon"/></svg></button>
+    <section id="contact" aria-label="写信" inert>
+      <form id="letter" aria-labelledby="letterHeading" autocomplete="off">
+        <div class="letterhead">
+          <h2 id="letterHeading">Dear Yuanhao,</h2>
+          <div class="postage" aria-hidden="true">
+            <img alt="">
+            <svg viewBox="0 0 166 84">
+              <path d="M5 34q12-6 24 0t24 0m-48 8q12-6 24 0t24 0m-48 8q12-6 24 0t24 0"/>
+              <circle cx="85" cy="42" r="31"/><circle cx="85" cy="42" r="28"/>
+              <path d="M56 35h58m-58 14h58"/>
+              <text x="85" y="30">YUAN</text><text id="sentDate" x="85" y="45"></text><text x="85" y="62">HOME</text>
+            </svg>
+          </div>
         </div>
-      </div>
+        <textarea name="message" aria-label="信件正文" placeholder="想和你说的话，写在这里……" required></textarea>
+        <input name="signature" aria-label="署名" maxlength="40" placeholder="你的署名" />
+        <footer>
+          <button type="submit" value="signed"><svg><use href="#mail"/></svg>署名寄出</button>
+          <button type="submit" value="anonymous"><svg><use href="#arrow"/></svg>匿名寄出</button>
+        </footer>
+      </form>
     </section>
   </main>
   <canvas id="interior" tabindex="0" hidden aria-label="湖畔书桌"></canvas>
@@ -122,16 +126,6 @@
     </div>
   </div>
   <button id="full" class="glass" aria-label="全屏" title="全屏"><svg><use href="#expand"/></svg></button>
-  <dialog id="letter" aria-labelledby="letterHeading">
-    <button class="close" aria-label="关闭"><svg><use href="#close"/></svg></button>
-    <form>
-      <h2 id="letterHeading">Dear Yuanhao,</h2>
-      <p>收件人　3117144922@qq.com</p>
-      <input aria-label="邮件主题" name="subject" maxlength="90" placeholder="主题" required>
-      <textarea name="message" aria-label="邮件正文" rows="5" maxlength="800" placeholder="想和你聊聊…" required></textarea>
-      <footer><button type="button" id="copyDraft">复制草稿</button><button class="ink">打开邮箱发送 <svg><use href="#out"/></svg></button></footer>
-    </form>
-  </dialog>
   <output role="status"></output>
 </body>
 </html>
