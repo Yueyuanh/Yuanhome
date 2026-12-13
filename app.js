@@ -342,6 +342,30 @@
 
   // Local paper sounds share the user's volume control, independently of playback.
   let paperContext, rustle, paperCue=0;
+  function lightSound(on,desk=false){
+    if(!window.AudioContext||!master)return;
+    try{
+      const ctx=paperContext ||= mixer || new AudioContext();
+      if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+      const source=ctx.createBufferSource();
+      const clip=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.11),ctx.sampleRate);
+      const samples=clip.getChannelData(0);
+      const pitch=(on?990:735)*(desk?1.32:1);
+      for(let i=0;i<samples.length;i++){
+        const t=i/ctx.sampleRate;
+        for(const delay of [0,on?.024:.033]){
+          const u=t-delay;
+          if(u<0)continue;
+          samples[i]+=(delay?.55:1)*Math.min(1,u*2400)*(
+            .16*(Math.random()*2-1)*Math.exp(-u*540)+
+            .21*Math.sin(2*Math.PI*pitch*u)*Math.exp(-u*235)+
+            .11*Math.sin(2*Math.PI*pitch*.36*u)*Math.exp(-u*97));
+        }
+      }
+      const gain=ctx.createGain();gain.gain.value=master*.78;
+      source.buffer=clip;source.connect(gain).connect(ctx.destination);source.start();
+    }catch{}
+  }
   function preparePaperSound(){
     if(!window.AudioContext || !master)return;
     try{
@@ -414,7 +438,7 @@
   // The physical turntable and the persistent music player use one audio source.
   const idle={paused:true,currentTime:0,duration:0};
   const room = window.listening = {
-    get audio(){return live?.audio || idle;}, paperSound, get playing(){return requested;}, bus, toggle, skip, get index(){ return playlist.indexOf(song); },
+    get audio(){return live?.audio || idle;}, paperSound, lightSound, get playing(){return requested;}, bus, toggle, skip, get index(){ return playlist.indexOf(song); },
     get season(){ return seasons.find(k=>tracks[k].includes(song)); },
     get title(){ return song.split('/').pop().replace(/\.mp3$/,'').split('-爱尔兰')[0].replace(/^form the beginning/, 'From the beginning'); },
     seek(amount) {

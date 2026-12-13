@@ -344,18 +344,18 @@ body:not(.has-room) #transcript p { line-height:1.6; font-size:clamp(14px,3vh,18
 #mainLight[aria-pressed=true] { color:#754123; background:#fff1c9; box-shadow:0 0 18px #ffd78e80 }
 body:not(.has-room) #mainLight, [data-scene=home] #mainLight { display:none }
 #welcome {
-  position:fixed; z-index:8; top:50%; left:50%; margin:0; translate:-50% -50%;
-  width:min(332px,84vw); border:1px solid #b18559; border-radius:5px;
-  padding:28px 26px 23px; color:#373127; background:linear-gradient(125deg,#fff9e9,#f5e6ca);
-  box-shadow:0 12px 48px #190e0859,inset 0 0 0 5px #fff6e0,inset 0 0 0 6px #ac804e55;
-  font-family:var(--serif); text-align:center;
+  position:fixed; z-index:8; margin:0; inset:auto; overflow:visible;
+  width:max-content; max-width:calc(100vw - 24px); border:1px solid #b1855980; border-radius:17px;
+  padding:13px 17px; color:#373127; background:#fff6de;
+  box-shadow:0 6px 24px #190e083b; font-family:var(--serif);
 }
-#welcome[open] { animation:arrival .35s ease-out }
-@keyframes arrival { from { opacity:0; transform:translateY(10px) } }
-#welcome h2 { font:normal 22px/1.5 KaiTi,STKaiti,serif }
-#welcome p { font-size:15px; color:#614f3c; margin:7px 0 20px }
-#welcome div { display:flex; justify-content:center; gap:13px }
-#welcome button { padding:9px 15px; border-radius:4px; font-size:15px; border:1px solid #95704e66 }
+#welcome::after { content:""; position:absolute; bottom:-8px; left:var(--tip); width:16px; height:16px; transform:translateX(-50%) rotate(45deg); background:#fff6de; border-radius:0 0 4px 0 }
+#welcome[open] { animation:arrival .3s ease-out }
+@keyframes arrival { from { opacity:0; transform:translateY(6px) } }
+#welcome h2 { font:normal 18px/1.5 KaiTi,STKaiti,serif }
+#welcome p { font-size:14px; color:#614f3c; margin:1px 0 11px }
+#welcome div { display:flex; justify-content:center; gap:9px }
+#welcome button { padding:7px 11px; border-radius:12px; font-size:14px; border:1px solid #95704e66 }
 #yesLight { color:#fff7e1; background:#39574a }
 #welcome button:hover { transform:translateY(-2px) }
 @media(max-width:850px),(max-aspect-ratio:1/1){

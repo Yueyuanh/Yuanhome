@@ -354,18 +354,18 @@ body:not(.has-room) #transcript p { line-height:1.6; font-size:clamp(14px,3vh,18
 #mainLight[aria-pressed=true] { color:#754123; background:#fff1c9; box-shadow:0 0 18px #ffd78e80 }
 body:not(.has-room) #mainLight, [data-scene=home] #mainLight { display:none }
 #welcome {
-  position:fixed; z-index:8; top:50%; left:50%; margin:0; translate:-50% -50%;
-  width:min(332px,84vw); border:1px solid #b18559; border-radius:5px;
-  padding:28px 26px 23px; color:#373127; background:linear-gradient(125deg,#fff9e9,#f5e6ca);
-  box-shadow:0 12px 48px #190e0859,inset 0 0 0 5px #fff6e0,inset 0 0 0 6px #ac804e55;
-  font-family:var(--serif); text-align:center;
+  position:fixed; z-index:8; margin:0; inset:auto; overflow:visible;
+  width:max-content; max-width:calc(100vw - 24px); border:1px solid #b1855980; border-radius:17px;
+  padding:13px 17px; color:#373127; background:#fff6de;
+  box-shadow:0 6px 24px #190e083b; font-family:var(--serif);
 }
-#welcome[open] { animation:arrival .35s ease-out }
-@keyframes arrival { from { opacity:0; transform:translateY(10px) } }
-#welcome h2 { font:normal 22px/1.5 KaiTi,STKaiti,serif }
-#welcome p { font-size:15px; color:#614f3c; margin:7px 0 20px }
-#welcome div { display:flex; justify-content:center; gap:13px }
-#welcome button { padding:9px 15px; border-radius:4px; font-size:15px; border:1px solid #95704e66 }
+#welcome::after { content:""; position:absolute; bottom:-8px; left:var(--tip); width:16px; height:16px; transform:translateX(-50%) rotate(45deg); background:#fff6de; border-radius:0 0 4px 0 }
+#welcome[open] { animation:arrival .3s ease-out }
+@keyframes arrival { from { opacity:0; transform:translateY(6px) } }
+#welcome h2 { font:normal 18px/1.5 KaiTi,STKaiti,serif }
+#welcome p { font-size:14px; color:#614f3c; margin:1px 0 11px }
+#welcome div { display:flex; justify-content:center; gap:9px }
+#welcome button { padding:7px 11px; border-radius:12px; font-size:14px; border:1px solid #95704e66 }
 #yesLight { color:#fff7e1; background:#39574a }
 #welcome button:hover { transform:translateY(-2px) }
 @media(max-width:850px),(max-aspect-ratio:1/1){
@@ -502,7 +502,7 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
   </div>
   <dialog id="welcome" aria-labelledby="hello">
     <h2 id="hello"></h2>
-    <p>要把屋里的主灯打开吗？</p>
+    <p>要我帮你打开主灯吗？</p>
     <div><button id="noLight">就这样吧</button><button id="yesLight">打开主灯</button></div>
   </dialog>
   <button id="mainLight" class="glass" aria-pressed="false" aria-label="打开主灯" title="打开主灯">
@@ -863,6 +863,30 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
 
   // Local paper sounds share the user's volume control, independently of playback.
   let paperContext, rustle, paperCue=0;
+  function lightSound(on,desk=false){
+    if(!window.AudioContext||!master)return;
+    try{
+      const ctx=paperContext ||= mixer || new AudioContext();
+      if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+      const source=ctx.createBufferSource();
+      const clip=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.11),ctx.sampleRate);
+      const samples=clip.getChannelData(0);
+      const pitch=(on?990:735)*(desk?1.32:1);
+      for(let i=0;i<samples.length;i++){
+        const t=i/ctx.sampleRate;
+        for(const delay of [0,on?.024:.033]){
+          const u=t-delay;
+          if(u<0)continue;
+          samples[i]+=(delay?.55:1)*Math.min(1,u*2400)*(
+            .16*(Math.random()*2-1)*Math.exp(-u*540)+
+            .21*Math.sin(2*Math.PI*pitch*u)*Math.exp(-u*235)+
+            .11*Math.sin(2*Math.PI*pitch*.36*u)*Math.exp(-u*97));
+        }
+      }
+      const gain=ctx.createGain();gain.gain.value=master*.78;
+      source.buffer=clip;source.connect(gain).connect(ctx.destination);source.start();
+    }catch{}
+  }
   function preparePaperSound(){
     if(!window.AudioContext || !master)return;
     try{
@@ -935,7 +959,7 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
   // The physical turntable and the persistent music player use one audio source.
   const idle={paused:true,currentTime:0,duration:0};
   const room = window.listening = {
-    get audio(){return live?.audio || idle;}, paperSound, get playing(){return requested;}, bus, toggle, skip, get index(){ return playlist.indexOf(song); },
+    get audio(){return live?.audio || idle;}, paperSound, lightSound, get playing(){return requested;}, bus, toggle, skip, get index(){ return playlist.indexOf(song); },
     get season(){ return seasons.find(k=>tracks[k].includes(song)); },
     get title(){ return song.split('/').pop().replace(/\.mp3$/,'').split('-爱尔兰')[0].replace(/^form the beginning/, 'From the beginning'); },
     seek(amount) {
@@ -1320,6 +1344,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const welcome=$('#welcome'),switcher=$('#mainLight');
   function switchLight(on){
     greeted=true;
+    if(mainOn!==on)music.lightSound(on);
     mainOn=on;
     switcher.setAttribute('aria-pressed',String(on));
     switcher.title=switcher.ariaLabel=on?'关闭主灯':'打开主灯';
@@ -1329,15 +1354,40 @@ document.addEventListener('DOMContentLoaded',()=>{
   switcher.onclick=()=>switchLight(!mainOn);
   $('#yesLight').onclick=()=>switchLight(true);
   $('#noLight').onclick=()=>switchLight(false);
+  let visiting=false,visit=0,helloTimer;
+  function sayHello(){
+    const h=new Date().getHours();
+    const ask=daylight<.55&&!mainOn;
+    $('#hello').textContent=(h<5?'夜深了':h<11?'早上好':h<14?'中午好':h<18?'下午好':'晚上好')+'，欢迎来坐坐。';
+    welcome.querySelector('p').hidden=welcome.querySelector('div').hidden=!ask;
+    clearTimeout(helloTimer);
+    welcome.show();
+    helloTimer=setTimeout(()=>{if(welcome.open)welcome.close();wake()},ask?15000:4200);
+  }
   function greet(){
     const indoors=view==='works'&&!travel&&!glide;
-    if(!indoors){if(welcome.open)welcome.close();return}
-    if(greeted||document.hidden)return;
-    greeted=true;
-    const h=new Date().getHours();
-    $('#hello').textContent=(h<5?'夜深了':h<11?'早上好':h<14?'中午好':h<18?'下午好':'晚上好')+'，欢迎来坐坐。';
-    welcome.show();
+    if(!indoors){
+      visiting=false;
+      if(welcome.open)welcome.close();
+      return;
+    }
+    if(!greeted&&!document.hidden){
+      greeted=visiting=true;
+    }
+    if(visiting&&visit===1){visiting=false;sayHello()}
+    if(!welcome.open)return;
+    const head=bots[0].head;
+    const anchor=head.localToWorld(vec(0,.86,0)).project(lens);
+    const x=(1+anchor.x)*width/2,y=(1-anchor.y)*height/2;
+    if(x<0||x>width||y<60||y>height){welcome.close();return}
+    const left=clamp(x-welcome.offsetWidth*.6,12,width-welcome.offsetWidth-12);
+    welcome.style.left=left+'px';
+    welcome.style.top=Math.max(12,y-welcome.offsetHeight-14)+'px';
+    welcome.style.setProperty('--tip',clamp(x-left,19,welcome.offsetWidth-19)+'px');
   }
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&welcome.open){welcome.close();wake()}
+  });
   const tableMats=[0xe3baa2,0xf3d0ae,0xecc29a,0xebc6a6].map(v=>wood(oak,v));
   function table(parent){
     for(let i=-5;i<=6;i++){
@@ -2391,11 +2441,30 @@ document.addEventListener('DOMContentLoaded',()=>{
     openingAngle=approach(openingAngle,Number(isOpen),.86);
     lid.rotation.x=-1.91*ease(openingAngle);
     phoneFace.panel.visible=phoneOn;
+    const speaking=visiting||welcome.open;
+    const daily=area===0&&!glide;
+    visit=approach(visit,speaking?1:0,1.15);
     bots.forEach(({head,g},i)=>{
       const b=bots[i];b.t=approach(b.t,0,.72);
       head.rotation.y=.23-i*.63+Math.sin(b.t*TAU)*1.12;
       head.rotation.z=.085-i*.19+Math.sin(b.t*PI)*.22;
       g.position.y=.19*Math.sin(b.t*PI)**2;
+      if(i===0){
+        const t=ease(visit),hop=Math.sin(visit*PI);
+        const shift=daily&&speaking;
+        if(shift||!visit)b.guest=shift;
+        if(b.guest){
+          g.position.x=mix(6.69,portrait?.23:Math.min(3.45,width/height*1.92),t);
+          g.position.z=mix(-.77,3.08,ease(visit*1.55));
+          g.position.y+=hop*.81;
+          g.scale.setScalar(1-.21*t);
+        }else{
+          g.position.set(6.69,g.position.y,-.77);g.scale.setScalar(1);
+        }
+        head.rotation.x=-.31*t;
+        head.rotation.y-=t*(b.guest?.62:.2);
+        head.rotation.z-=.24*t;
+      }
     });
     prints.forEach((g,i)=>{
       g.position.z=approach(g.position.z,poster===i&&!prints.some(other=>other!==g&&other.position.z>-3.14)?-2.16:-3.14,.81);
@@ -2435,7 +2504,10 @@ document.addEventListener('DOMContentLoaded',()=>{
   function handleObject(type,index){
     if(type==='computer')isOpen=!isOpen;
     if(type==='phone')phoneOn=!phoneOn;
-    if(type==='robot')bots[index].t=1;
+    if(type==='robot'){
+      bots[index].t=1;
+      if(index===0&&welcome.open)welcome.close();
+    }
     if(type==='poster'){
       if(document.body.dataset.scene==='works')location.hash='hobbies';
       else poster=poster===index?-1:index;
@@ -2445,7 +2517,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       else {selected=index;location.hash='shelf'}
     }else if(view==='shelf')location.hash='works';
     if(type==='lamp'){
-      manualLamp=true;lights();
+      manualLamp=true;lights();music.lightSound(lampOn,true);
       darkSince=lampOn?0:performance.now();
       if(!lampOn)setTimeout(wake,3680);
     }
@@ -2804,11 +2876,11 @@ document.addEventListener('DOMContentLoaded',()=>{
     const goal=Number(mainOn);
     brightness+=clamp(goal-brightness,-cameraDt*1.7,cameraDt*1.7);
     if(reduce.matches)brightness=goal;
-    greet();
     if(!travel&&!glide&&changedMedia.size)updatePrints();
     setResolution();
     if(travel)sleeve.position.y=0;
     camera();
+    greet();
     if(!travel&&reading)updatePage(dt);
     if(wallTurn)updateCalendar(dt);
     moments.position();
@@ -2832,7 +2904,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     }
     renderer.render(scene,lens);
     const roomMoving=view==='works'&&(changing>0||Math.abs(spinning-Number(playing))>.001||(playing&&!reduce.matches));
-    if(brightness!==goal||studioMotion||travel||wallTurn?.to!=null||turn?.target!=null||seasonFade<1||roomMoving||
+    if(visiting||brightness!==goal||studioMotion||travel||wallTurn?.to!=null||turn?.target!=null||seasonFade<1||roomMoving||
       (accents.visible&&!reduce.matches)||
       Math.abs(targetX-lookX)+Math.abs(targetY-lookY)>.001)wake();
   }

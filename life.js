@@ -184,6 +184,7 @@
   const welcome=$('#welcome'),switcher=$('#mainLight');
   function switchLight(on){
     greeted=true;
+    if(mainOn!==on)music.lightSound(on);
     mainOn=on;
     switcher.setAttribute('aria-pressed',String(on));
     switcher.title=switcher.ariaLabel=on?'关闭主灯':'打开主灯';
@@ -193,15 +194,40 @@
   switcher.onclick=()=>switchLight(!mainOn);
   $('#yesLight').onclick=()=>switchLight(true);
   $('#noLight').onclick=()=>switchLight(false);
+  let visiting=false,visit=0,helloTimer;
+  function sayHello(){
+    const h=new Date().getHours();
+    const ask=daylight<.55&&!mainOn;
+    $('#hello').textContent=(h<5?'夜深了':h<11?'早上好':h<14?'中午好':h<18?'下午好':'晚上好')+'，欢迎来坐坐。';
+    welcome.querySelector('p').hidden=welcome.querySelector('div').hidden=!ask;
+    clearTimeout(helloTimer);
+    welcome.show();
+    helloTimer=setTimeout(()=>{if(welcome.open)welcome.close();wake()},ask?15000:4200);
+  }
   function greet(){
     const indoors=view==='works'&&!travel&&!glide;
-    if(!indoors){if(welcome.open)welcome.close();return}
-    if(greeted||document.hidden)return;
-    greeted=true;
-    const h=new Date().getHours();
-    $('#hello').textContent=(h<5?'夜深了':h<11?'早上好':h<14?'中午好':h<18?'下午好':'晚上好')+'，欢迎来坐坐。';
-    welcome.show();
+    if(!indoors){
+      visiting=false;
+      if(welcome.open)welcome.close();
+      return;
+    }
+    if(!greeted&&!document.hidden){
+      greeted=visiting=true;
+    }
+    if(visiting&&visit===1){visiting=false;sayHello()}
+    if(!welcome.open)return;
+    const head=bots[0].head;
+    const anchor=head.localToWorld(vec(0,.86,0)).project(lens);
+    const x=(1+anchor.x)*width/2,y=(1-anchor.y)*height/2;
+    if(x<0||x>width||y<60||y>height){welcome.close();return}
+    const left=clamp(x-welcome.offsetWidth*.6,12,width-welcome.offsetWidth-12);
+    welcome.style.left=left+'px';
+    welcome.style.top=Math.max(12,y-welcome.offsetHeight-14)+'px';
+    welcome.style.setProperty('--tip',clamp(x-left,19,welcome.offsetWidth-19)+'px');
   }
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&welcome.open){welcome.close();wake()}
+  });
   const tableMats=[0xe3baa2,0xf3d0ae,0xecc29a,0xebc6a6].map(v=>wood(oak,v));
   function table(parent){
     for(let i=-5;i<=6;i++){
@@ -1255,11 +1281,30 @@
     openingAngle=approach(openingAngle,Number(isOpen),.86);
     lid.rotation.x=-1.91*ease(openingAngle);
     phoneFace.panel.visible=phoneOn;
+    const speaking=visiting||welcome.open;
+    const daily=area===0&&!glide;
+    visit=approach(visit,speaking?1:0,1.15);
     bots.forEach(({head,g},i)=>{
       const b=bots[i];b.t=approach(b.t,0,.72);
       head.rotation.y=.23-i*.63+Math.sin(b.t*TAU)*1.12;
       head.rotation.z=.085-i*.19+Math.sin(b.t*PI)*.22;
       g.position.y=.19*Math.sin(b.t*PI)**2;
+      if(i===0){
+        const t=ease(visit),hop=Math.sin(visit*PI);
+        const shift=daily&&speaking;
+        if(shift||!visit)b.guest=shift;
+        if(b.guest){
+          g.position.x=mix(6.69,portrait?.23:Math.min(3.45,width/height*1.92),t);
+          g.position.z=mix(-.77,3.08,ease(visit*1.55));
+          g.position.y+=hop*.81;
+          g.scale.setScalar(1-.21*t);
+        }else{
+          g.position.set(6.69,g.position.y,-.77);g.scale.setScalar(1);
+        }
+        head.rotation.x=-.31*t;
+        head.rotation.y-=t*(b.guest?.62:.2);
+        head.rotation.z-=.24*t;
+      }
     });
     prints.forEach((g,i)=>{
       g.position.z=approach(g.position.z,poster===i&&!prints.some(other=>other!==g&&other.position.z>-3.14)?-2.16:-3.14,.81);
@@ -1299,7 +1344,10 @@
   function handleObject(type,index){
     if(type==='computer')isOpen=!isOpen;
     if(type==='phone')phoneOn=!phoneOn;
-    if(type==='robot')bots[index].t=1;
+    if(type==='robot'){
+      bots[index].t=1;
+      if(index===0&&welcome.open)welcome.close();
+    }
     if(type==='poster'){
       if(document.body.dataset.scene==='works')location.hash='hobbies';
       else poster=poster===index?-1:index;
@@ -1309,7 +1357,7 @@
       else {selected=index;location.hash='shelf'}
     }else if(view==='shelf')location.hash='works';
     if(type==='lamp'){
-      manualLamp=true;lights();
+      manualLamp=true;lights();music.lightSound(lampOn,true);
       darkSince=lampOn?0:performance.now();
       if(!lampOn)setTimeout(wake,3680);
     }
@@ -1668,11 +1716,11 @@
     const goal=Number(mainOn);
     brightness+=clamp(goal-brightness,-cameraDt*1.7,cameraDt*1.7);
     if(reduce.matches)brightness=goal;
-    greet();
     if(!travel&&!glide&&changedMedia.size)updatePrints();
     setResolution();
     if(travel)sleeve.position.y=0;
     camera();
+    greet();
     if(!travel&&reading)updatePage(dt);
     if(wallTurn)updateCalendar(dt);
     moments.position();
@@ -1696,7 +1744,7 @@
     }
     renderer.render(scene,lens);
     const roomMoving=view==='works'&&(changing>0||Math.abs(spinning-Number(playing))>.001||(playing&&!reduce.matches));
-    if(brightness!==goal||studioMotion||travel||wallTurn?.to!=null||turn?.target!=null||seasonFade<1||roomMoving||
+    if(visiting||brightness!==goal||studioMotion||travel||wallTurn?.to!=null||turn?.target!=null||seasonFade<1||roomMoving||
       (accents.visible&&!reduce.matches)||
       Math.abs(targetX-lookX)+Math.abs(targetY-lookY)>.001)wake();
   }
