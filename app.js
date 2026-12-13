@@ -115,8 +115,25 @@
     $('.postage img').src=window.printViews[key];
     all('[data-key]').forEach(b => b.ariaPressed = String(b.dataset.key===season));
   }
+  const originals=new Map();
+  window.originalPrint=key=>{
+    if(!originals.has(key)){
+      const img=new Image();
+      img.fetchPriority='high';
+      img.src=window.lakeViews?.[key]||'assets/site/'+key+'.webp';
+      originals.set(key,img.decode().then(()=>img).catch(error=>{originals.delete(key);throw error}));
+    }
+    return originals.get(key);
+  };
+  function sharpen(key,art){
+    if(location.protocol==='file:')return;
+    window.originalPrint(key).then(img=>{
+      if(key===season&&art.isConnected)art.src=img.src;
+    }).catch(()=>{});
+  }
   markSeason(season);
   $('#home .art').src = window.printViews[season];
+  sharpen(season,$('#home .art'));
   let live, requested=false, nextSong=song, pending=null, mixer, output, ticker;
   const notify=()=>bus.dispatchEvent(new Event('change'));
   function showPlayer(open) {
@@ -288,6 +305,7 @@
       dissolve.finished.then(()=>current.remove());
     } else current.remove();
     markSeason(key);
+    sharpen(key,image);
     if (!cycling) {
       if(requested) play(tracks[key][0]);
       else {

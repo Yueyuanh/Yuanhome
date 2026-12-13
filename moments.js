@@ -1,4 +1,4 @@
-/* The private feed is available only through the local preview server. */
+/* Separate local preview and opt-in published feeds. */
 (() => {
   'use strict';
   const $=s=>document.querySelector(s);
@@ -92,7 +92,8 @@
   }
   const feed=()=>document.documentElement.hasAttribute('data-preview')&&location.hostname==='127.0.0.1'
     ?fetch('/local-moments',{headers:{'X-Yuanhome':'preview'},cache:'no-store'}).then(r=>r.json()).catch(()=>[])
-    :Promise.resolve([]);
+    :fetch('moments.json',{referrerPolicy:'no-referrer',signal:AbortSignal.timeout?.(60000)})
+      .then(r=>r.ok?r.json():[]).catch(()=>[]);
   function init(rows,change){
     invalidate=change;
     const dates=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'2-digit',month:'2-digit',year:'numeric'});

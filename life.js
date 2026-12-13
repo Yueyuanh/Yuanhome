@@ -4,8 +4,11 @@
   const $ = s => document.querySelector(s);
   const music = window.listening;
   // The journal and frame work independently of the optional private feed.
+  const hasFeed=document.documentElement.hasAttribute('data-public-moments')||
+    (document.documentElement.hasAttribute('data-preview')&&location.hostname==='127.0.0.1');
+  let feedStatus='正在加载近况…';
   let moments={
-    sheets:[],stop(){},position(){},paginate(){},pick(){},
+    sheets:[],warm(){},stop(){},position(){},paginate(){},pick(){},
     drawFrame(c){
       const {width:w,height:h}=c.canvas;
       c.fillStyle='#fff9e9';c.fillRect(0,0,w,h);
@@ -264,9 +267,9 @@
     $('#frameTools').hidden=!focused;
     if(focused)moments.warm(moments.sheets[wallIndex]);
     document.body.classList.toggle('viewing-frame',focused);
-    $('#frameCount').textContent=pad(wallIndex+1)+'  /  '+pad(moments.sheets.length);
+    $('#frameCount').textContent=!moments.sheets.length?feedStatus:pad(wallIndex+1)+'  /  '+pad(moments.sheets.length);
     $('#newer').disabled=wallIndex===0;
-    $('#older').disabled=wallIndex===moments.sheets.length-1;
+    $('#older').disabled=wallIndex>=moments.sheets.length-1;
   }
   function focusFrame(value){
     if(focused===value)return;
@@ -356,7 +359,7 @@
   $('nav a[href="#works"]').addEventListener('click',()=>focusFrame(false));
   document.addEventListener('keydown',e=>{
     if(e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,textarea,video'))return;
-    if((focused||reading)&&!travel&&!turn&&!grab&&!wallTurn&&['Home','End'].includes(e.key)){
+    if((reading||(focused&&moments.sheets.length))&&!travel&&!turn&&!grab&&!wallTurn&&['Home','End'].includes(e.key)){
       e.preventDefault();e.stopPropagation();
       const lastPage=e.key==='End';
       if(reading)jumpTo(lastPage?entries.length-1:0);
@@ -1590,7 +1593,7 @@
         handleObject(type,held.index);
         if(type==='book')location.hash='about';
         if(type==='frame'){
-          if(moments.sheets.length)focusFrame(true);
+          if(hasFeed)focusFrame(true);
           else location.hash='about';
         }
         if(type==='contact')location.hash='contact';
@@ -1611,7 +1614,7 @@
   canvas.onkeydown=e=>{
     if(reading)return;
     if(e.key==='Enter'&&zones.indexOf(document.body.dataset.scene)>0){isOpen=!isOpen;wake();return}
-    if(e.key==='Enter'&&!travel&&view==='works'&&moments.sheets.length){focusFrame(true);return}
+    if(e.key==='Enter'&&!travel&&view==='works'&&hasFeed){focusFrame(true);return}
     if(e.key===' '){e.preventDefault();music.toggle();}
     if(e.key==='Home'){zoom=1;pan=yaw=rise=0;}
     if(e.key==='ArrowUp'||e.key==='ArrowDown'){
@@ -1717,10 +1720,8 @@
     if(requested.has(key)||!key||key==='contact')return;
     if(location.protocol==='file:'&&!window.lakeViews)return;
     requested.add(key);
-    const image=new Image();
-    image.fetchPriority='low';
-    image.src=window.lakeViews?.[key]||'assets/site/'+key+'.webp';
-    try{await image.decode()}catch{requested.delete(key);return}
+    let image;
+    try{image=await window.originalPrint(key)}catch{requested.delete(key);return}
     views[key]=image;
     whenIdle(()=>{
       if(entries[page].view!==key)return;
@@ -1755,14 +1756,16 @@
       upgradePrint(artKey);
       if(reading)upgradePrint(entries[page].view);
     }
-    if(!document.documentElement.hasAttribute('data-preview')||location.hostname!=='127.0.0.1')return;
+    if(!hasFeed)return;
+    const failed=()=>{feedStatus='近况加载失败，请刷新重试';frameControls()};
     whenIdle(()=>{
       const script=document.createElement('script');
-      script.src='moments.js';
+      script.onerror=failed;
+      script.src=location.hostname==='127.0.0.1'?'moments.js':'moments.js?v=2';
       script.onload=async()=>{
         const feed=window.moments;
         const rows=await feed.feed();
-        if(!rows.length)return;
+        if(!rows.length)return failed();
         whenIdle(()=>{
           feed.init(rows,mediaChanged);
           moments=feed;
