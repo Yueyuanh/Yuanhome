@@ -112,11 +112,11 @@
   let song=tracks[season][0], auto, loading=0, master=.44;
   function markSeason(key){
     document.body.dataset.season = season = key;
-    $('.postage img').src='assets/site/'+key+'.webp';
+    $('.postage img').src=window.printViews[key];
     all('[data-key]').forEach(b => b.ariaPressed = String(b.dataset.key===season));
   }
   markSeason(season);
-  $('#home .art').src = 'assets/site/'+season+'.webp';
+  $('#home .art').src = window.printViews[season];
   let live, requested=false, nextSong=song, pending=null, mixer, output, ticker;
   const notify=()=>bus.dispatchEvent(new Event('change'));
   function showPlayer(open) {
@@ -276,7 +276,7 @@
     if (!cycling) setAuto(false);
     if (key === season) return;
     const image = new Image();
-    image.src = 'assets/site/'+key+'.webp';
+    image.src = window.printViews[key];
     try { await image.decode(); } catch { if (request===loading) toast('季节插画未能加载'); return; }
     if (request !== loading) return;
     const current = $('#home .art:last-of-type');

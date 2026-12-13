@@ -3,7 +3,17 @@
   'use strict';
   const $ = s => document.querySelector(s);
   const music = window.listening;
-  const moments=window.moments;
+  // The journal and frame work independently of the optional private feed.
+  let moments={
+    sheets:[],stop(){},position(){},paginate(){},pick(){},
+    drawFrame(c){
+      const {width:w,height:h}=c.canvas;
+      c.fillStyle='#fff9e9';c.fillRect(0,0,w,h);
+      c.fillStyle='#625040';c.textAlign='center';c.font='italic 28px Georgia';
+      c.fillText('Yuanhome',w/2,h/2);
+    }
+  };
+  const compact=matchMedia('(pointer:coarse), (max-width:760px)').matches;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const canvas = $('#interior');
   $('main').prepend(canvas);
@@ -38,9 +48,9 @@
   }
   announce();
   const T=window.THREE;
-  const ctx=T && canvas.getContext('webgl2',{alpha:false,antialias:true});
+  const ctx=T && canvas.getContext('webgl2',{alpha:false,antialias:!compact});
   if(!ctx)return;
-  const renderer=new T.WebGLRenderer({canvas,context:ctx,antialias:true});
+  const renderer=new T.WebGLRenderer({canvas,context:ctx,antialias:!compact});
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;
@@ -135,7 +145,7 @@
     return plane(g,basic(0xffffff,{map:pool,transparent:true,opacity:amount,depthWrite:false}),w,h,x,y,z,true);
   }
   const views={};
-  const ready=Promise.all(Object.entries(window.lakeViews).map(async ([name,uri])=>{
+  const ready=Promise.all(Object.entries(window.printViews).map(async ([name,uri])=>{
     const image=new Image();
     image.src=uri;
     await image.decode();
@@ -157,7 +167,7 @@
   sun.position.set(5.6,7,-6.9);
   sun.castShadow=true;
   Object.assign(sun.shadow.camera,{left:-12,right:12,top:10,bottom:-10,near:.35,far:25});
-  sun.shadow.mapSize.set(2048,2048);
+  sun.shadow.mapSize.setScalar(compact?1024:2048);
   sun.shadow.normalBias=.007;
   sun.shadow.bias=-.00026;
   const bulb=new T.PointLight(0xffbd68,11,6.4);
@@ -223,7 +233,7 @@
   }
 
   let framed,leaf,verso,wallTurn=null,wallIndex=0,focused=false;
-  const framePrintMap=()=>texture(1000,1154,c=>moments.drawFrame(c,moments.sheets[wallIndex]));
+  const framePrintMap=()=>texture(...(moments.sheets.length?[1000,1154]:[300,346]),c=>moments.drawFrame(c,moments.sheets[wallIndex]));
   function hangFrame(){
     const g=group(room,5.37,1.60,-3.135);
     g.userData.hit='frame';
@@ -724,6 +734,10 @@
     const current=window.calendarSeason();
     if(windowSeason!==current)windowView(windowSeason=current);
     const key=document.body.dataset.season;
+    if(painted){
+      upgradePrint(key);
+      if(reading)upgradePrint(entries[page].view);
+    }
     if(key===artKey)return;
     if(artKey&&!reduce.matches&&view==='home'){
       lake.blend.material.map=inkFor(artKey);
@@ -755,6 +769,7 @@
   const pageTextures=new Map();
   let left,right,front,back,turn=null,grab=null;
   function printPage(index,isLeft){
+    if(painted&&reading)upgradePrint(entries[index].view);
     const entry=entries[index], key=[index,isLeft,portrait].join('-');
     if(pageTextures.has(key))return pageTextures.get(key);
     const tex=texture(1024,1384,(c,w,h)=>{
@@ -1351,7 +1366,7 @@
   }
   function setResolution(){
     // Keep a single drawing buffer through camera moves. Resizing clears WebGL.
-    const ratio=Math.min(2,Math.max(devicePixelRatio,1.2),Math.sqrt(2400000/(width*height)));
+    const ratio=Math.min(2,Math.max(devicePixelRatio,1.2),Math.sqrt((compact?1100000:2400000)/(width*height)));
     if(canvas.width!==Math.floor(width*ratio)||canvas.height!==Math.floor(height*ratio)){
       renderer.setDrawingBufferSize(width,height,ratio);
     }
@@ -1696,8 +1711,73 @@
     canvas.ariaLabel=id==='shelf'?'点选书脊或左右切换，按 Esc 返回日常':area||glide?'点击电脑开合，点击手机亮屏，点击机器人或海报互动':focused?'向上翻页或用左右键浏览，按 Esc 回到书桌':reading?'拖动书页或按左右键翻页':id==='works'?'拖动环视，滚轮缩放。点击唱盘播放，点击墙上的相框或按 Enter 查看近况。':id==='contact'?'书桌上的信纸和信封':'湖畔插画';
     wake();
   }
-  Promise.all([ready,moments.feed]).then(([,rows])=>{
-    moments.init(rows,mediaChanged);
+  let painted=false;
+  const requested=new Set();
+  async function upgradePrint(key){
+    if(requested.has(key)||!key||key==='contact')return;
+    if(location.protocol==='file:'&&!window.lakeViews)return;
+    requested.add(key);
+    const image=new Image();
+    image.fetchPriority='low';
+    image.src=window.lakeViews?.[key]||'assets/site/'+key+'.webp';
+    try{await image.decode()}catch{requested.delete(key);return}
+    views[key]=image;
+    whenIdle(()=>{
+      if(entries[page].view!==key)return;
+      for(const [id,map] of pageTextures){
+        if(entries[parseInt(id,10)]?.view===key){map.dispose();pageTextures.delete(id)}
+      }
+      refreshPages();wake();
+    });
+    const tex=inks.get(key);
+    if(tex){tex.image=image;tex.needsUpdate=true}
+    wake();
+  }
+  function whenIdle(task){
+    const run=()=>{
+      if(document.hidden||travel||glide||turn||grab||ctx.isContextLost()){
+        setTimeout(run,400);return;
+      }
+      task();
+    };
+    if(window.requestIdleCallback)window.requestIdleCallback(run,{timeout:1500});
+    else setTimeout(run,80);
+  }
+  function afterPaint(){
+    if(painted||!document.body.classList.contains('has-room'))return;
+    painted=true;
+    if(location.protocol==='file:'){
+      const originals=document.createElement('script');
+      originals.src='assets/site/views.js';
+      originals.onload=()=>upgradePrint(artKey);
+      document.head.append(originals);
+    }else{
+      upgradePrint(artKey);
+      if(reading)upgradePrint(entries[page].view);
+    }
+    if(!document.documentElement.hasAttribute('data-preview')||location.hostname!=='127.0.0.1')return;
+    whenIdle(()=>{
+      const script=document.createElement('script');
+      script.src='moments.js';
+      script.onload=async()=>{
+        const feed=window.moments;
+        const rows=await feed.feed();
+        if(!rows.length)return;
+        whenIdle(()=>{
+          feed.init(rows,mediaChanged);
+          moments=feed;
+          moments.paginate(entries,firstMoment,portrait);
+          for(const target of [framed,leaf]){
+            target.material.map.dispose();
+            target.material.map=framePrintMap();
+          }
+          announce();frameControls();wake();
+        });
+      };
+      document.head.append(script);
+    });
+  }
+  ready.then(()=>{
     $('#journalJump').onclick=()=>jumpTo(firstMoment);
     announce();
     table(room);buildWindow();plant();
@@ -1719,5 +1799,6 @@
     cancelAnimationFrame(frameId);
     draw(performance.now());
     document.body.classList.add('has-room','three-ready');
+    requestAnimationFrame(()=>requestAnimationFrame(afterPaint));
   });
 })();

@@ -47,6 +47,7 @@
     prints.set(url,record);
     record.promise=new Promise(resolve=>{
       const img=new Image();
+      img.fetchPriority='low';img.decoding='async';
       img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';
       img.onload=()=>{
         const image=document.createElement('canvas');
@@ -74,7 +75,7 @@
     return remember(movies,item);
   }
   function drain(){
-    while(loading<3&&pending.size){
+    while(loading<1&&pending.size){
       const url=pending.values().next().value;
       pending.delete(url);loading++;
       thumbnail(url).finally(()=>{loading--;drain()});
@@ -84,18 +85,19 @@
     if(!sheet)return;
     const i=sheet.order;
     pending.clear();
-    const near=[i,i+1,i-1,i+2,i+3,i+4].flatMap(j=>sheets[j]?.media||[]).slice(0,24);
+    const near=[i,i+1,i-1,i+2,i+3,i+4].flatMap(j=>sheets[j]?.media||[]).slice(0,6);
     for(const item of near)if(item.photo&&!prints.has(item.photo))pending.add(item.photo);
     drain();
-    for(const item of near.filter(item=>item.movie).slice(0,2))movieFor(item);
+    // Fetch video bytes only when the visitor presses play.
   }
-  const feed=document.documentElement.hasAttribute('data-preview')&&location.hostname==='127.0.0.1'
+  const feed=()=>document.documentElement.hasAttribute('data-preview')&&location.hostname==='127.0.0.1'
     ?fetch('/local-moments',{headers:{'X-Yuanhome':'preview'},cache:'no-store'}).then(r=>r.json()).catch(()=>[])
     :Promise.resolve([]);
   function init(rows,change){
     invalidate=change;
+    const dates=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'2-digit',month:'2-digit',year:'numeric'});
     for(const [i,m] of rows.entries()){
-      const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'2-digit',month:'2-digit',year:'numeric'}).formatToParts(m.time);
+      const parts=dates.formatToParts(m.time);
       const d=Object.fromEntries(parts.map(p=>[p.type,p.value]));
       const date=d.year+' . '+d.month+' . '+d.day;
       const lines=wrap(m.text,'44px '+serif,775);
