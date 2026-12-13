@@ -176,6 +176,32 @@
   const bulb=new T.PointLight(0xffbd68,11,6.4);
   bulb.position.set(-3.65,2.4,.25);
   sun.target.position.x=3;scene.add(sun,sky,bulb,sun.target);
+  const ceiling=new T.HemisphereLight(0xffefd8,0xffdbb5,0);
+  const overhead=new T.PointLight(0xffebc9,0,20);
+  overhead.position.set(3,6.4,2.4);
+  scene.add(ceiling,overhead);
+  let mainOn=false,brightness=0,greeted=false;
+  const welcome=$('#welcome'),switcher=$('#mainLight');
+  function switchLight(on){
+    greeted=true;
+    mainOn=on;
+    switcher.setAttribute('aria-pressed',String(on));
+    switcher.title=switcher.ariaLabel=on?'关闭主灯':'打开主灯';
+    if(welcome.open)welcome.close();
+    wake();
+  }
+  switcher.onclick=()=>switchLight(!mainOn);
+  $('#yesLight').onclick=()=>switchLight(true);
+  $('#noLight').onclick=()=>switchLight(false);
+  function greet(){
+    const indoors=view==='works'&&!travel&&!glide;
+    if(!indoors){if(welcome.open)welcome.close();return}
+    if(greeted||document.hidden)return;
+    greeted=true;
+    const h=new Date().getHours();
+    $('#hello').textContent=(h<5?'夜深了':h<11?'早上好':h<14?'中午好':h<18?'下午好':'晚上好')+'，欢迎来坐坐。';
+    welcome.show();
+  }
   const tableMats=[0xe3baa2,0xf3d0ae,0xecc29a,0xebc6a6].map(v=>wood(oak,v));
   function table(parent){
     for(let i=-5;i<=6;i++){
@@ -1246,7 +1272,7 @@
       g.position.y=3.012+k*(.91-h*.5);
       g.rotation.y=k*PI/2;
     }
-    const glow=darkSince&&!lampOn&&view==='works'&&now-darkSince>3600;
+    const glow=darkSince&&!lampOn&&!mainOn&&view==='works'&&now-darkSince>3600;
     sparks.forEach((s,i)=>{
       s.visible=!!glow;
       if(!glow)return;
@@ -1368,8 +1394,10 @@
     document.body.classList.toggle('travelling',!!travel);
   }
   function setResolution(){
-    // Keep a single drawing buffer through camera moves. Resizing clears WebGL.
-    const ratio=Math.min(2,Math.max(devicePixelRatio,1.2),Math.sqrt((compact?1100000:2400000)/(width*height)));
+    // Use native density for the print and a smaller buffer during camera travel.
+    const home=view==='home'&&!travel;
+    const pixels=home?(compact?3100000:7000000):(compact?1450000:2800000);
+    const ratio=Math.min(home?3:2,Math.max(devicePixelRatio,1.2),Math.sqrt(pixels/(width*height)));
     if(canvas.width!==Math.floor(width*ratio)||canvas.height!==Math.floor(height*ratio)){
       renderer.setDrawingBufferSize(width,height,ratio);
     }
@@ -1421,6 +1449,9 @@
     sun.color.copy(outdoorTint).lerp(readingTint,readable);
     sun.intensity=mix(.64+2.17*daylight,1.49,readable);
     bulb.intensity=lampOn?11*(1-book):0;
+    const power=brightness*(1-.57*readable)*(1-.55*daylight);
+    ceiling.intensity=1.55*power;
+    overhead.intensity=44*power;
     accentFade=ease((p-.84)/.16);
     accents.visible=accentFade>0&&view==='home';
     if(accents.visible){
@@ -1634,6 +1665,10 @@
     if((travel&&(view==='about'||view==='contact'))||turn||grab)renderer.shadowMap.needsUpdate=true;
     advanceRoute(cameraDt);
     const studioMotion=moveStudio(cameraDt,now);
+    const goal=Number(mainOn);
+    brightness+=clamp(goal-brightness,-cameraDt*1.7,cameraDt*1.7);
+    if(reduce.matches)brightness=goal;
+    greet();
     if(!travel&&!glide&&changedMedia.size)updatePrints();
     setResolution();
     if(travel)sleeve.position.y=0;
@@ -1661,7 +1696,7 @@
     }
     renderer.render(scene,lens);
     const roomMoving=view==='works'&&(changing>0||Math.abs(spinning-Number(playing))>.001||(playing&&!reduce.matches));
-    if(studioMotion||travel||wallTurn?.to!=null||turn?.target!=null||seasonFade<1||roomMoving||
+    if(brightness!==goal||studioMotion||travel||wallTurn?.to!=null||turn?.target!=null||seasonFade<1||roomMoving||
       (accents.visible&&!reduce.matches)||
       Math.abs(targetX-lookX)+Math.abs(targetY-lookY)>.001)wake();
   }
@@ -1731,7 +1766,16 @@
       refreshPages();wake();
     });
     const tex=inks.get(key);
-    if(tex){tex.image=image;tex.needsUpdate=true}
+    // WebGL allocates immutable storage on first upload. A larger image
+    // needs a fresh texture, including both surfaces of a seasonal dissolve.
+    if(tex){
+      inks.delete(key);
+      const full=inkFor(key);
+      const face=lake.image.material;
+      if(face.map===tex)face.map=face.emissiveMap=full;
+      if(lake.blend.material.map===tex)lake.blend.material.map=full;
+      tex.dispose();
+    }
     wake();
   }
   function whenIdle(task){

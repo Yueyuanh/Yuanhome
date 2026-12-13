@@ -338,3 +338,28 @@ body:not(.has-room) #transcript p { line-height:1.6; font-size:clamp(14px,3vh,18
   #leaveFrame { font-size:13px }
   #leaveFrame::before { margin-right:9px }
 }
+
+#mainLight { position:absolute; right:calc(var(--edge) + 56px); bottom:var(--floor); z-index:4; width:46px; height:46px; background:#28211890 }
+#mainLight svg { width:24px; height:24px }
+#mainLight[aria-pressed=true] { color:#754123; background:#fff1c9; box-shadow:0 0 18px #ffd78e80 }
+body:not(.has-room) #mainLight, [data-scene=home] #mainLight { display:none }
+#welcome {
+  position:fixed; z-index:8; top:50%; left:50%; margin:0; translate:-50% -50%;
+  width:min(332px,84vw); border:1px solid #b18559; border-radius:5px;
+  padding:28px 26px 23px; color:#373127; background:linear-gradient(125deg,#fff9e9,#f5e6ca);
+  box-shadow:0 12px 48px #190e0859,inset 0 0 0 5px #fff6e0,inset 0 0 0 6px #ac804e55;
+  font-family:var(--serif); text-align:center;
+}
+#welcome[open] { animation:arrival .35s ease-out }
+@keyframes arrival { from { opacity:0; transform:translateY(10px) } }
+#welcome h2 { font:normal 22px/1.5 KaiTi,STKaiti,serif }
+#welcome p { font-size:15px; color:#614f3c; margin:7px 0 20px }
+#welcome div { display:flex; justify-content:center; gap:13px }
+#welcome button { padding:9px 15px; border-radius:4px; font-size:15px; border:1px solid #95704e66 }
+#yesLight { color:#fff7e1; background:#39574a }
+#welcome button:hover { transform:translateY(-2px) }
+@media(max-width:850px),(max-aspect-ratio:1/1){
+  #mainLight { bottom:calc(var(--floor) + 128px); right:var(--edge); width:38px; height:38px }
+  #mainLight svg { width:21px; height:21px }
+}
+@media(prefers-reduced-motion:reduce){ #welcome[open] { animation:none } }
