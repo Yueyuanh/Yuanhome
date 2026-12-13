@@ -3,6 +3,7 @@
   const $ = s => document.querySelector(s);
   const all = s => Array.from(document.querySelectorAll(s));
   const scenes = all('main section');
+  const stops = all('nav a').map(link=>link.hash);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const cycle = (i, length) => (i + length) % length;
   let scene = 0, toastTimer;
@@ -34,31 +35,27 @@
     const index = scenes.findIndex(el => '#' + el.id === location.hash);
     scene = Math.max(0,index);
     const id = scenes[scene].id;
-    // Remember the entry point on this specific history entry, including reloads.
-    if (id === 'contact' && !history.state?.letterFrom && event?.newURL === location.href) {
-      const origin = new URL(event.oldURL).hash;
-      history.replaceState({...history.state,letterFrom:origin==='#works'?'works':'about'},'');
-    }
-    $('.back').ariaLabel = id==='contact' ? (history.state?.letterFrom==='works'?'返回日常':'返回手记') : '上一幕';
+    const detail=!stops.includes('#'+id);
+    $('.back').ariaLabel=detail?'返回日常':'上一幕';
     if(id==='contact' && event) preparePaperSound();
     document.body.dataset.scene = id;
+    $('.back').hidden=scene===0;
+    $('.forward').hidden=detail||'#'+id===stops.at(-1);
     scenes.forEach((el,i) => {
       el.inert = i !== scene;
       el.classList.toggle('active', i === scene);
     });
-    all('nav a').forEach((link,i) => {
-      if (scene === i) link.setAttribute('aria-current','page');
+    all('nav a').forEach(link => {
+      if (link.hash==='#'+(detail?'works':id)) link.setAttribute('aria-current','page');
       else link.removeAttribute('aria-current');
     });
-    document.title = ['YueYuanhao','窗边听歌','四季手记','联系我'][scene] + ' · Yuanhome';
+    document.title = (scene?scenes[scene].ariaLabel:'YueYuanhao') + ' · Yuanhome';
     window.dispatchEvent(new Event('framed'));
   }
   function step(dir) {
-    if (dir < 0 && location.hash === '#contact' && history.state?.letterFrom === 'works') {
-      location.hash = 'works';
-      return;
-    }
-    location.hash = scenes[cycle(scene + dir,scenes.length)].id;
+    const index=stops.indexOf('#'+scenes[scene].id);
+    const next=index<0?(dir<0?'#works':null):stops[index+dir];
+    if(next)location.hash=next;
   }
   $('.back').onclick = () => step(-1);
   $('.forward').onclick = () => step(1);
@@ -66,7 +63,7 @@
   window.addEventListener('resize',layout);
   let start;
   $('main').addEventListener('touchstart', e => {
-    start = e.touches.length === 1 && !e.target.closest('button, a, input, textarea, canvas') ? e.touches[0] : null;
+    start = e.touches.length === 1 && !e.target.closest('button, a, input, textarea, canvas, video') ? e.touches[0] : null;
   },{passive:true});
   $('main').addEventListener('touchend', e => {
     if (!start) return;
@@ -76,11 +73,11 @@
   });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') showPlayer(false);
-    if (e.altKey || e.ctrlKey || e.metaKey || e.target.matches('input,textarea')) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target.matches('input,textarea,video')) return;
     const dir = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
     if (!dir) return;
     if (e.defaultPrevented) return;
-    if (scene === 2 && !e.target.closest('.side')) $(dir > 0 ? '#pageNext' : '#pagePrev').click();
+    if (scenes[scene].id === 'about' && !e.target.closest('.side')) $(dir > 0 ? '#pageNext' : '#pagePrev').click();
     else step(dir);
   });
   $('#full').hidden = !document.fullscreenEnabled;
@@ -109,7 +106,9 @@
   const bus = new EventTarget();
   const channels = new Set();
   // Local calendar months, with December through February in winter.
-  let season=seasons[Math.floor(((new Date().getMonth()+10)%12)/3)];
+  const calendarSeason=()=>seasons[Math.floor(((new Date().getMonth()+10)%12)/3)];
+  let season=calendarSeason();
+  window.calendarSeason=calendarSeason;
   let song=tracks[season][0], auto, loading=0, master=.44;
   function markSeason(key){
     document.body.dataset.season = season = key;

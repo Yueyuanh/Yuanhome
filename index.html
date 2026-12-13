@@ -12,6 +12,7 @@
   <script defer src="assets/vendor/three.min.js"></script>
   <script defer src="world.js"></script>
   <script defer src="assets/site/views.js"></script>
+  <script defer src="moments.js"></script>
   <script defer src="life.js"></script>
 </head>
 <body data-scene="home">
@@ -37,8 +38,8 @@
     <nav aria-label="主导航">
       <a href="#home" aria-current="page">首页<small>Home</small></a>
       <a href="#works">日常<small>Life</small></a>
-      <a href="#about">手记<small>Journal</small></a>
-      <a href="#contact">联系<small>Contact</small></a>
+      <a href="#hobbies">爱好<small>Hobbies</small></a>
+      <a href="#work">工作<small>Work</small></a>
     </nav>
   </header>
   <main>
@@ -78,9 +79,13 @@
       </div>
     </section>
 
+    <section id="hobbies" aria-label="爱好" inert></section>
+    <section id="work" aria-label="工作" inert></section>
+    <section id="shelf" aria-label="书架" inert></section>
     <section id="about" aria-label="四季手记" inert>
       <article class="indoor-fallback" id="transcript" aria-live="polite"></article>
       <div class="folios">
+        <button id="journalJump" class="note-link" hidden>翻至近况</button>
         <button id="pagePrev" aria-label="往前翻"><svg class="reverse"><use href="#arrow"/></svg></button>
         <span id="folio"></span>
         <button id="pageNext" aria-label="往后翻"><svg><use href="#arrow"/></svg></button>
@@ -127,5 +132,12 @@
   </div>
   <button id="full" class="glass" aria-label="全屏" title="全屏"><svg><use href="#expand"/></svg></button>
   <output role="status"></output>
+  <div id="frameTools" hidden>
+    <button id="newer" aria-label="较新一页"><svg class="reverse"><use href="#arrow"/></svg></button>
+    <span id="frameCount" aria-live="polite"></span>
+    <button id="older" aria-label="较早一页"><svg><use href="#arrow"/></svg></button>
+    <button id="leaveFrame">回到书桌</button>
+  </div>
+  <div id="mediaStatus" role="status"></div>
 </body>
 </html>

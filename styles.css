@@ -130,7 +130,7 @@ h1 strong::after {
   position:absolute; top:46%; left:50%; translate:-50% -50%; z-index:1;
   width:min(74vw,101dvh,1200px); height:min(62dvh,106vw,770px);
   container-type:size; display:flex; flex-direction:column; align-items:stretch;
-  color:#2f4240; font-family:var(--pen); background:#fff4d8;
+  color:#203936; color-scheme:light; font-family:var(--pen); background:#fff4d8;
 }
 .has-room #letter { background:none }
 #letter::after {
@@ -154,7 +154,7 @@ h1 strong::after {
   background:repeating-linear-gradient(transparent 0 calc(var(--line) - 1px),#657d864a calc(var(--line) - 1px) var(--line)) local;
 }
 #letter :is(textarea,input):focus-visible { box-shadow:inset 0 -1px #56798380 }
-#letter :is(textarea,input)::placeholder { color:#64584993; opacity:1 }
+#letter :is(textarea,input)::placeholder { color:#685a48; opacity:1 }
 #letter textarea { resize:none; height:calc(6 * var(--line)); min-height:0; scrollbar-width:thin; scrollbar-color:#6545294d transparent }
 .has-room #letter textarea { background:none }
 #letter input { text-align:right; align-self:flex-end; width:42%; height:var(--line); flex:none }
@@ -250,9 +250,9 @@ output:empty { display:none }
 }
 /* The listening room and journal share one WebGL canvas. */
 #interior { position:absolute; inset:0; width:100%; height:100%; touch-action:none; outline:none; cursor:grab }
-:is(#works,#about) { pointer-events:none }
-:is(#works,#about)::after { background:linear-gradient(#110c0980,transparent 20%,transparent 74%,#130e0a9c); z-index:1 }
-:is(#works,#about).active :is(.room-controls,.folios) { pointer-events:auto }
+:is(#works,#about,#work,#hobbies,#shelf) { pointer-events:none }
+:is(#works,#about,#work,#hobbies,#shelf)::after { background:linear-gradient(#110c0980,transparent 20%,transparent 74%,#130e0a9c); z-index:1 }
+:is(#works,#about,#work,#hobbies,#shelf).active :is(.room-controls,.folios) { pointer-events:auto }
 body:is([data-scene=works],[data-scene=about]) { background:#33221a }
 .room-controls,.folios {
   position:absolute; left:50%; bottom:var(--floor); translate:-50% 0; z-index:2;
@@ -301,4 +301,40 @@ body:not(.has-room) #transcript p { line-height:1.6; font-size:clamp(14px,3vh,18
   .side { display:flex; top:auto; bottom:calc(var(--floor) + 58px); width:36px; height:36px }
   .side.back { left:var(--edge) }
   .side.forward { right:var(--edge) }
+}
+
+/* Small paper labels at the edge of the listening and reading controls. */
+#transcript p { white-space:pre-wrap; overflow-wrap:anywhere }
+#journalJump {
+  position:absolute; width:max-content; height:34px; left:calc(100% + 22px); top:50%; translate:0 -50%;
+  font:14px var(--serif); letter-spacing:.12em; color:var(--cream); padding:0 14px;
+  border:1px solid #fff4cc60; border-radius:24px; background:#28180658; filter:none;
+}
+#journalJump:hover { background:#4f331ac4; transform:none }
+
+@media(max-width:770px) and (min-height:541px){
+  #journalJump { left:50%; top:auto; bottom:100%; translate:-50% -6px; height:29px; font-size:13px }
+}
+.viewing-frame :is(.side,.room-controls),.travelling #frameTools { display:none }
+#frameTools {
+  position:absolute; z-index:4; left:50%; bottom:max(3vh,env(safe-area-inset-bottom)); translate:-50% 0;
+  display:flex; align-items:center; padding:2px 12px; gap:8px; white-space:nowrap;
+  font:16px var(--serif); color:#fff6df; background:#21190ecc; border:1px solid #ffedc858;
+  border-radius:28px; box-shadow:0 2px 13px #160e1233
+}
+#frameTools button { min-width:40px; height:40px }
+#frameTools button:disabled { opacity:.28; cursor:default }
+#frameTools button:not(:disabled):hover { color:#f5c385 }
+#leaveFrame { padding:0 9px; font-size:14px }
+#leaveFrame::before { content:""; border-left:1px solid #ffeec760; margin-right:18px }
+.on-paper { position:fixed; left:0; top:0; transform-origin:0 0; object-fit:contain; background:#1b1813; z-index:3 }
+#mediaStatus:not(:empty) {
+  position:fixed; z-index:6; bottom:17%; left:50%; translate:-50% 0;
+  font-size:14px; white-space:nowrap; background:#33271de0; border-radius:23px; padding:8px 16px; pointer-events:none
+}
+@media(max-width:480px){
+  #frameTools { gap:0; font-size:14px; padding-inline:5px; bottom:var(--floor) }
+  #frameTools button { min-width:32px; height:35px }
+  #leaveFrame { font-size:13px }
+  #leaveFrame::before { margin-right:9px }
 }
