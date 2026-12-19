@@ -164,6 +164,54 @@
   const lens=new T.PerspectiveCamera(37,1,.35,48);
   const ray=new T.Raycaster();
   const room=group(scene), desk=group(scene), journal=group(scene);
+  // Apply saved offsets around each prop's own pivot. Its original animation stays local.
+  const props=new Map();
+  let editor;
+  function prop(id,label,model,x=model.position.x,z=model.position.z){
+    const pivot=group(model.parent,x,0,z);
+    group(pivot,-x,0,-z).add(model);
+    model.userData.prop=id;
+    const base=pivot.getWorldPosition(vec());
+    const initial=[base.x,base.z,0];
+    const pose=window.deskLayout?.[id]||initial;
+    props.set(id,{label,model,pivot,x,z,base,initial,pose:[...pose]});
+  }
+  // Guest drags never change the saved layout or the editor's draft.
+  const offsets=new Map(),photoOrder=[];
+  function placeProps(){
+    for(const [id,{pivot,x,z,base,pose,model}] of props){
+      const scale=model.userData.hit==='print'?bookSize:1;
+      const delta=offsets.get(id);
+      pivot.position.x=x+(pose[0]-base.x+(delta?.x||0))/scale;
+      pivot.position.z=z+(pose[1]-base.z+(delta?.z||0))/scale;
+      pivot.rotation.y=pose[2]*PI/180;
+    }
+  }
+  function stackPhoto(id,top){
+    photoOrder.splice(photoOrder.indexOf(id),1);
+    if(top)photoOrder.push(id);else photoOrder.unshift(id);
+    layerPhotos();
+  }
+  function layerPhotos(){
+    photoOrder.forEach((key,i)=>props.get(key).model.position.y=.04+i*.032);
+  }
+  // Keep a reachable part of each object exposed. Prints may overlap one another.
+  const footprint={
+    book:[.78,1],pen:[.06,.91],cup:[.64,.64],letter:[.85,.5],
+    lamp:[.44,.44],plant:[.46,.46],deck:[1.84,1.2],speaker:[.8,.6],
+    album:[1.36,.22],laptop:[1.6,1],phone:[.4,.74],robot:[.45,.41],photo:[.43,.51]
+  };
+  function clearSpot(id,x,z){
+    const kind=id.replace(/\d+$/,''),size=footprint[kind];
+    for(const [key,{pose}] of props){
+      const other=key.replace(/\d+$/,''),pad=footprint[other];
+      if(id===key||!pad||(kind==='photo'&&other==='photo'))continue;
+      const delta=offsets.get(key);
+      const dx=x-pose[0]-(delta?.x||0),dz=z-pose[1]-(delta?.z||0);
+      if(Math.abs(dx)<size[0]+pad[0]&&Math.abs(dz)<size[1]+pad[1])return false;
+    }
+    return true;
+  }
   let width,height,portrait,reading,active=false,started=false,frameId=0,last=0;
   const sky=new T.HemisphereLight(0xfff6e1,0xe9c498,1.12);
   const sun=new T.DirectionalLight(0xffdda5,2.15);
@@ -173,8 +221,9 @@
   sun.shadow.mapSize.setScalar(compact?1024:2048);
   sun.shadow.normalBias=.007;
   sun.shadow.bias=-.00026;
+  const lampX=-5.38,lampZ=-.88;
   const bulb=new T.PointLight(0xffbd68,11,6.4);
-  bulb.position.set(-3.65,2.4,.25);
+  bulb.position.set(lampX+.3,2.4,lampZ+.09);
   sun.target.position.x=3;scene.add(sun,sky,bulb,sun.target);
   const ceiling=new T.HemisphereLight(0xffefd8,0xffdbb5,0);
   const overhead=new T.PointLight(0xffebc9,0,20);
@@ -235,6 +284,24 @@
     }
   }
   let outside,windowSeason;
+  const slats=[],pulls=[],cordZ=-2.64;
+  let blind=0,blindGoal=0;
+  function positionBlind(value){
+    blind=value;
+    const bottom=3.83-3.02*blind;
+    slats.forEach((slat,i)=>{
+      slat.position.y=mix(5.48,bottom,i/(slats.length-1));
+      slat.rotation.x=.45+.28*blind;
+    });
+    for(const {cord,knob} of pulls){
+      const y=mix(3.4,.86,blind);
+      cord.scale.y=5.58-y;
+      cord.position.y=y+cord.scale.y/2;
+      knob.position.y=y;
+    }
+    renderer.shadowMap.needsUpdate=true;
+  }
+  function toggleBlind(){blindGoal=blindGoal<.5?1:0;wake();}
   function buildWindow(){
     const plaster=texture(512,512,(c,w,h)=>{
       c.fillStyle='#566056';c.fillRect(0,0,w,h);tooth(c,w,h,14);
@@ -252,14 +319,15 @@
     box(room,wood(oak),5.9,.145,.67,1.36,.526,-3.04);
     box(room,dark,5.8,.13,.4,1.38,.404,-3.14);
     box(room,dark,42,.24,.21,0,.13,-3.17);
-    for(let i=0;i<7;i++){
-      const slat=box(room,wood(oak,0xb7976e),5.2,.055,.31,1.39,4.95-i*.187,-2.87);
-      slat.rotation.x=.45;
-    }
+    const shade=group(room),bamboo=wood(oak,0xb7976e);
+    shade.userData.hit='blind';
+    for(let i=0;i<24;i++)slats.push(box(shade,bamboo,5.2,.045,.31,1.39,0,-2.87));
     for(const x of [-.75,3.62]){
-      cyl(room,bronze,.009,1.7,x,4.25,-2.67);
-      cyl(room,brass,.038,.14,x,3.4,-2.67);
+      const cord=cyl(shade,bronze,.012,1,x,0,cordZ);
+      const knob=cyl(shade,brass,.042,.17,x,0,cordZ,.059);
+      pulls.push({cord,knob});
     }
+    positionBlind(0);
     // A distant landscape behind the window mullions creates real parallax.
     outside=plane(room,basic(0xffffff),23,11.5,1.3,2.72,-9);
     // A narrow floating shelf and cloth-bound spines.
@@ -466,6 +534,7 @@
   let watering,steam;
   function plant(){
     const pot=group(room,2.85,0,-1.99);
+    prop('plant','盆栽',pot);
     pot.userData.hit='plant';
     pot.scale.setScalar(.76);
     ao(pot,1.85,1.6,0,0);
@@ -603,7 +672,10 @@
   }
   let lampOn=true;
   function lamp(){
-    const g=group(room,-3.95,0,.16);
+    const g=group(room,lampX,0,lampZ);
+    prop('lamp','台灯',g);
+    g.add(bulb);
+    bulb.position.set(.3,2.4,.09);
     g.userData.hit='lamp';
     ao(g,2,1.4,0,0);
     cyl(g,bronze,.51,.09,0,.06,0,.59);
@@ -650,8 +722,8 @@
   let record,arm,sleeve,sleeveMat,labelMat,deck,previousSong=-1,changing=0,spinning=0;
   const labels=['#9f492c','#485f56','#365467','#b46a3d','#5f535f'];
   function recordPlayer(){
-    deck=group(room,-.81,0,.87);
-    deck.scale.setScalar(.94);
+    deck=group(room,-3.86,0,1.86);
+    deck.scale.setScalar(.88);
     deck.rotation.y=-.072;
     deck.userData.hit='play';
     ao(deck,6.1,4.8,0,0);
@@ -705,7 +777,7 @@
     cyl(deck,bronze,.159,.095,1.63,.595,1.26);
     cyl(deck,metal,.135,.065,1.63,.663,1.26);
     cyl(deck,brass,.08,.061,1.19,.591,1.265);
-    sleeve=group(room,-1.74,0,-1.54);
+    sleeve=group(room,-3.69,0,-1.54);
     sleeve.userData.hit='sleeve';
     sleeve.rotation.y=.128;
     const album=group(sleeve);
@@ -722,8 +794,9 @@
     lake={id:'home',paper:album,image,blend,w:2.47};
     ao(sleeve,4.2,.65,0,0);
     // Speaker and woven grille.
-    const speaker=group(room,.89,0,-1.88);
-    speaker.rotation.y=-.15;
+    const speaker=group(room,-7.24,0,-1.62);
+    prop('speaker','音响',speaker);
+    speaker.rotation.y=.22;
     ao(speaker,3.23,2.2,0,0);
     box(speaker,dark,1.53,2.41,1.42,0,1.21,0);
     box(speaker,coal,1.391,2.276,.04,0,1.21,.714);
@@ -832,7 +905,7 @@
     return {paper,sheet,shadow,w:1.54,lines,alignLines};
   }
   function stationery(){
-    post=makeEnvelope(4.585,1.68);
+    post=makeEnvelope(4.585,.95);
     const half=.88;
     function panel(parent,vertices,color){
       const geo=new T.BufferGeometry();
@@ -883,7 +956,7 @@
     }else{
       card.h=h;
       card.z=.204-h/2;
-      card.center=vec(card.paper.position.x+dx,.092,card.paper.position.z+card.z+dy);
+      card.center=vec(dx,.092,card.z+dy);
       const text=$('#letter textarea').getBoundingClientRect();
       card.lines.scale.set(text.width/r.width,text.height/r.height,1);
       card.lines.position.x=(text.left-r.left+text.width/2)/r.width-.5;
@@ -1142,15 +1215,39 @@
   function readingTable(){
     buildBook();
     desk.scale.setScalar(bookSize);
-    desk.position.set(deskX,0,deskZ);
+    desk.position.set(1.9,0,2.59);
+    journal.userData.hit='book';
+    journal.position.set(1.61,0,1.48);
+    journal.rotation.y=-.097;
+    journal.scale.setScalar(bookSize);
     for(let i=0;i<3;i++){
       const print=group(desk,-4.42,.04+i*.032,.3-i*.49);
       print.rotation.y=.19-i*.275;
       print.userData.hit='print';
-      box(print,ivory,1.81,.023,2.21,0,0,0);
-      const image=texture(512,512,(c,w,h)=>picture(c,views[entries[i+1].view],0,0,w,h,.7));
-      plane(print,wood(image),1.63,1.63,0,.014,-.173,true);
-      ao(print,2.85,3.13,0,0,-.025);
+      photoOrder.push('photo'+i);
+      // Saved slots run bottom to top. File numbers run top to bottom.
+      const number=3-i;
+      prop('photo'+i,'照片 '+number,print);
+      const paper=box(print,ivory,1.81,.023,2.21,0,0,0);
+      const shade=ao(print,2.85,3.13,0,0,-.025);
+      const image=new Image();
+      image.onload=()=>{
+        const map=new T.CanvasTexture(image);
+        map.colorSpace=T.SRGBColorSpace;
+        map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+        const w=1.63,h=w*image.naturalHeight/image.naturalWidth;
+        print.userData.paperHeight=h+.58;
+        paper.scale.z=h+.58;
+        shade.scale.y=(h+1.5)/3.13;
+        const face=plane(print,wood(map),w,h,0,.014,-.173,true);
+        print.userData.face=face.material;
+        face.material.emissiveMap=map;
+        face.material.emissive.set(0xffffff);
+        face.material.emissiveIntensity=0;
+        renderer.shadowMap.needsUpdate=true;
+        wake();
+      };
+      image.src=window.deskPhotos[number-1];
     }
   }
 
@@ -1158,25 +1255,13 @@
   let view=null,destination=null,travel=null,accentFade=0;
   const mix=(a,b,k)=>a+(b-a)*k;
   function ease(n){const k=clamp(n);return k*k*(3-2*k);}
-  const bookSize=.535,deskX=.56,deskZ=4.58;
-  const penOffset={x:0,z:0};
-  // Position as a function of progress, so redirects can reverse the same path.
+  const bookSize=.535;
   function arrange(book,mail){
-    // Pull the closed spine past the front of the deck before moving it left.
-    // At the start of the lateral move even the back edge is beyond z=2.7.
-    const drawOut=ease(book/.39),slide=ease((book-.28)/.27),opening=ease((book-.53)/.47);
-    journal.userData.hit='book';
-    journal.position.set(mix(1.61,deskX,slide),.014*Math.sin(PI*drawOut),mix(1.48,deskZ,drawOut));
-    journal.rotation.y=-.097*(1-drawOut);
-    journal.scale.setScalar(bookSize);
+    placeProps();
+    const opening=ease((book-.53)/.47);
     foldSpine(opening);
     closedShadow.scale.x=.54+.46*opening;
     closedShadow.position.x=1.35*(1-opening);
-    const writing=ease((mail-.18)/.55);
-    const penZ=mix(1.59,post.center.z+.57,writing);
-    foilPen.position.set(mix(3.53,deskX+1.877+penOffset.x,slide),.049-.021*slide,mix(penZ,deskZ+.28+penOffset.z,drawOut));
-    foilPen.rotation.y=mix(-.055+.15*writing,-.16,slide);
-    foilPen.scale.setScalar(1-slide*(1-bookSize));
     const unseal=ease((mail-.13)/.18),flap=ease((mail-.21)/.30);
     seal.position.z=mix(.05,.344,unseal);
     seal.position.y=mix(.075,.062,unseal)+.083*Math.sin(unseal*PI);
@@ -1202,7 +1287,7 @@
   let area=0, glide=null, daylight=1, dusk=0, manualLamp=false, lastMinute=-1;
   let laptop,lid,phone,screen,phoneFace,isOpen=false,phoneOn=false,openingAngle=0;
   const volumes=[],bots=[],prints=[],sparks=[];
-  let selected=5, darkSince=0, poster=-1;
+  let selected=5, darkSince=0, poster=-1,photoFocus=null;
   function clockLight(){
     const date=new Date(), minute=date.getHours()*60+date.getMinutes();
     if(minute===lastMinute)return;
@@ -1250,23 +1335,6 @@
     batchParts(g);
     volumes.push({g,h,t:0});
   }
-  function posterArt(i){
-    return texture(512,768,(c,w,h)=>{
-      const ink=['#efbc76','#1d4545','#f7dfad'][i];
-      c.fillStyle=['#234755','#eebf86','#a94430'][i];c.fillRect(0,0,w,h);
-      c.fillStyle=ink;c.beginPath();c.arc(303,289,134,0,TAU);c.fill();
-      for(let j=0;j<6;j++){
-        c.fillStyle=['#326363','#df5c37','#59403c'][i];
-        c.beginPath();c.moveTo(0,560);
-        for(let x=0;x<=w;x+=4)c.lineTo(x,367+j*33+Math.sin(x*.012+j+i)*41+Math.cos(x*.028+j)*7);
-        c.lineTo(w,560);c.fill();c.fillStyle='#0e223a25';c.fill();
-      }
-      c.fillStyle=ink;c.textAlign='center';c.font='23px Georgia';c.fillText('Y U A N    /    C I N E M A       0'+(i+1),256,66);
-      c.font='bold 64px serif';c.fillText(['月 落 潮 生','夏 日 来 函','落 日 列 车'][i],256,660);
-      c.font='italic 28px Georgia';c.fillText(['Moon Tide','Letters in June','Westbound'][i],256,715);
-      tooth(c,w,h,21);
-    });
-  }
   // Rounded metal shells. Keep the top and bottom planar for inset displays.
   function shellBox(parent,material,w,h,d,x,y,z,r=.065){
     const geo=new T.BoxGeometry(w,h,d,20,1,20);
@@ -1287,7 +1355,15 @@
       g.userData.hit='poster';g.userData.index=i;
       box(g,dark,1.69,2.42,.122,0,0,0);
       box(g,ivory,1.59,2.32,.02,0,0,.067);
-      plane(g,wood(posterArt(i)),1.44,2.16,0,0,.08);
+      const posterImage=new Image();
+      posterImage.onload=()=>{
+        const {naturalWidth:w,naturalHeight:h}=posterImage;
+        const map=texture(w,h,c=>c.drawImage(posterImage,0,0));
+        const paper=paint(0xffffff,{map,roughness:1,emissiveMap:map,emissive:0xffffff,emissiveIntensity:.22});
+        plane(g,paper,1.5,1.5*h/w,0,0,.08);
+        wake();
+      };
+      if(window.filmPosters?.[i])posterImage.src=window.filmPosters[i];
       prints.push(g);
     }
     const fill=new T.PointLight(0xffedd5,17,9.6);
@@ -1384,6 +1460,7 @@
       if(v!==next){moving=true;renderer.shadowMap.needsUpdate=true}
       return next;
     };
+    if(blind!==blindGoal)positionBlind(approach(blind,blindGoal,1.35));
     openingAngle=approach(openingAngle,Number(isOpen),.86);
     lid.rotation.x=-1.91*ease(openingAngle);
     phoneFace.panel.visible=phoneOn;
@@ -1413,8 +1490,16 @@
       }
     });
     prints.forEach((g,i)=>{
-      g.position.z=approach(g.position.z,poster===i&&!prints.some(other=>other!==g&&other.position.z>-3.14)?-2.16:-3.14,.81);
+      const other=prints.some(o=>o!==g&&o.userData.focus>0);
+      g.userData.focus=approach(g.userData.focus||0,poster===i&&!other?1:0,.83);
     });
+    if(photoFocus){
+      photoFocus.t=approach(photoFocus.t,photoFocus.closing?0:1,1/travelTime.frame);
+      if(!photoFocus.t&&photoFocus.closing){
+        stackPhoto(photoFocus.id,false);
+        photoFocus=null;
+      }
+    }
     for(const [i,{g,h}] of volumes.entries()){
       const v=volumes[i];
       v.t=approach(v.t,view==='shelf'&&destination==='shelf'&&i===selected&&!volumes.some(other=>other!==v&&other.t>.05)?1:0,1.52);
@@ -1471,6 +1556,7 @@
     }
   }
   document.addEventListener('keydown',e=>{
+    if(photoFocus&&e.key==='Escape'){photoFocus.closing=true;wake()}
     if(poster!==-1&&e.key==='Escape'){poster=-1;wake()}
     if(document.body.dataset.scene!=='shelf')return;
     if(e.key==='Escape')location.hash='works';
@@ -1480,21 +1566,35 @@
   },true);
 
   function hubPose(){
-    const dist=Math.max(10.75,portrait?6.35*height/width:13.1*height/width)/zoom;
+    const dist=Math.max(12.6,portrait?10.4*height/width:(18.3+1.85*ease((1.91-width/height)/.34))*height/width)/zoom;
     const az=yaw+.056*lookX,el=.49+rise+lookY*.028;
-    const x=portrait?-.64+pan:0;
+    const x=portrait?-.12+pan:-.22-.21*ease((1.87-width/height)/.38);
     const poses=[{x,y:1.22,z:.4,az,el,dist,fov:37},
       {x:8.72,y:1.1,z:-.54,az:az-.18,el:el-.105,dist:Math.max(9.64,9.12*height/width)/zoom,fov:38},
       {x:9.32,y:.81,z:.88,az:az+.12,el:el+.234,dist:Math.max(6.92,6.8*height/width)/zoom,fov:36}];
     if(!glide&&area!==0){
-      const featured=prints.find(g=>g.position.z>-3.14);
+      const featured=prints.find(g=>g.userData.focus>0);
       if(featured){
-        const t=ease((featured.position.z+3.14)/.98);
+        const t=ease(featured.userData.focus);
         for(const pose of poses.slice(1)){
-          const close={x:featured.position.x,y:2.22,z:-2.08,az:0,el:0,dist:Math.max(5.4,3.69*height/width),fov:36};
+          const close={x:featured.position.x,y:2.22,z:featured.position.z+.08,az:0,el:0,dist:Math.max(4.65,3.69*height/width),fov:36};
           for(const k in pose)pose[k]=mix(pose[k],close[k],t);
         }
       }
+    }
+    for(const id of photoOrder){
+      const {face}=props.get(id).model.userData;
+      if(!face)continue;
+      const focus=photoFocus?.id===id?ease(photoFocus.t):0;
+      face.color.setScalar(1-focus);
+      face.emissiveIntensity=focus;
+    }
+    if(photoFocus){
+      const {model,pivot}=props.get(photoFocus.id);
+      const {x,y,z}=model.getWorldPosition(vec());
+      const span=Math.max((model.userData.paperHeight||2.21)*bookSize*1.48,1.23*height/width);
+      const close={x,y,z,az:model.rotation.y+pivot.rotation.y,el:PI/2,dist:span/(2*Math.tan(PI/12)),fov:30};
+      for(const k in close)poses[0][k]=mix(poses[0][k],close[k],ease(photoFocus.t));
     }
     const zone=glide?.to??area;
     const pose=poses[zone];
@@ -1523,15 +1623,17 @@
     if(id==='about'){
       const full=(portrait?Math.max(5.32,3.34*height/width):Math.max(5.42,7.48*height/width))*bookSize;
       const fov=20;
-      return {x:deskX+(portrait?1.43*bookSize:0),y:.13,z:deskZ-.02,
-        dist:full/(2*Math.tan(fov*PI/360)),az:.19*lookX,el:1.463-.022*lookY,fov};
+      const {x,y,z}=journal.localToWorld(vec(portrait?W/2:0,.13/bookSize,-.02/bookSize));
+      return {x,y,z,
+        dist:full/(2*Math.tan(fov*PI/360)),az:journal.rotation.y+props.get('book').pivot.rotation.y,el:1.463,fov};
     }
     const card=id==='home'?lake:post;
     const upright=card===lake;
-    const {x,y,z}=upright?card.paper.localToWorld(card.center.clone()):card.center;
+    const {x,y,z}=card.paper.localToWorld(card.center.clone());
     const fov=26;
     return {x,y,z,dist:card.unit*height/(2*Math.tan(fov*PI/360)),
-      az:upright?sleeve.rotation.y:0,el:upright?-card.paper.rotation.x:PI/2,fov};
+      az:upright?sleeve.rotation.y+props.get('album').pivot.rotation.y:props.get('letter').pivot.rotation.y,
+      el:upright?-card.paper.rotation.x:PI/2,fov};
   }
   const travelTime={shelf:1.75,frame:1.85,home:2.15,about:2.85,contact:2.95};
   function startRoute(next){
@@ -1551,9 +1653,9 @@
   }
   function setResolution(){
     // Use native density for the print and a smaller buffer during camera travel.
-    const home=view==='home'&&!travel;
-    const pixels=home?(compact?3100000:7000000):(compact?1450000:2800000);
-    const ratio=Math.min(home?3:2,Math.max(devicePixelRatio,1.2),Math.sqrt(pixels/(width*height)));
+    const detail=(view==='home'&&!travel)||photoFocus?.t===1;
+    const pixels=detail?(compact?3100000:7000000):(compact?1450000:2800000);
+    const ratio=Math.min(detail?3:2,Math.max(devicePixelRatio,1.2),Math.sqrt(pixels/(width*height)));
     if(canvas.width!==Math.floor(width*ratio)||canvas.height!==Math.floor(height*ratio)){
       renderer.setDrawingBufferSize(width,height,ratio);
     }
@@ -1594,16 +1696,22 @@
     lens.fov=mix(hub.fov,end.fov,pitch);
     // Reserve precision for thin layers on the record, sleeve, book and letter.
     lens.near=clamp(d*.12,.04,1.1);
+    // Look beneath overhanging leaves once the envelope is fully open.
+    if(mail>.72)lens.near=mix(lens.near,Math.max(lens.near,d-.45),ease((mail-.72)/.25));
     lens.far=Math.max(40,d+22);
     lens.updateProjectionMatrix();
     lens.position.set(target.x+Math.sin(az)*Math.cos(el)*d,target.y+d*Math.sin(el),target.z+Math.cos(az)*Math.cos(el)*d);
-    if(upright||view==='frame'||view==='shelf')lens.up.set(0,1,0);
-    else lens.up.set(0,1-pitch,-pitch);
+    if(photoFocus&&view==='works'){
+      const t=ease(photoFocus.t);
+      lens.up.set(-Math.sin(az)*t,1-t,-Math.cos(az)*t);
+    }else if(upright||view==='frame'||view==='shelf')lens.up.set(0,1,0);
+    else lens.up.set(-Math.sin(az)*pitch,1-pitch,-Math.cos(az)*pitch);
     lens.lookAt(target);lens.updateMatrixWorld();
     const readable=view==='contact'||view==='shelf'?ease(p):book;
-    sky.intensity=mix(.93+.46*daylight,1.85,readable)+(view==='frame'?1.05*ease(p):0);
+    const shade=blind*(1-readable)*mix(1,.25,ease((hub.x-3)/5));
+    sky.intensity=mix(.93+.46*daylight,1.85,readable)*(1-.16*shade)+(view==='frame'?1.05*ease(p):0);
     sun.color.copy(outdoorTint).lerp(readingTint,readable);
-    sun.intensity=mix(.64+2.17*daylight,1.49,readable);
+    sun.intensity=mix(.64+2.17*daylight,1.49,readable)*(1-.62*shade);
     bulb.intensity=lampOn?11*(1-book):0;
     const power=brightness*(1-.57*readable)*(1-.55*daylight);
     ceiling.intensity=1.55*power;
@@ -1649,12 +1757,12 @@
       if(!hit)return {type:'outside'};
       return {type:'calendar',sheet,surface:framed,box:moments.pick(sheet,hit.uv.x,1-hit.uv.y,true)};
     }
+    if(photoFocus)return {type:'photoZoom'};
     if(reading){
-      if(ray.intersectObject(foilPen,true).length)return {type:'pen'};
-      const item=ray.intersectObjects(desk.children,true).find(h=>!h.object.material.transparent && h.object.material.colorWrite);
+      const item=ray.intersectObjects([desk,foilPen,journal],true).find(h=>!h.object.material.transparent&&h.object.visible);
       let movable=item?.object;
-      while(movable&&!movable.userData.hit)movable=movable.parent;
-      if(movable)return {type:'move',object:movable};
+      while(movable&&!movable.userData.prop)movable=movable.parent;
+      if(movable&&movable!==journal)return {type:movable.userData.hit,key:movable.userData.prop};
       const point=ray.ray.intersectPlane(new T.Plane(vec(0,1,0),-.13),vec());
       if(point)journal.worldToLocal(point);
       if(!point || Math.abs(point.x)>W+.14||Math.abs(point.z)>H/2+.14)return {type:'desk'};
@@ -1663,11 +1771,29 @@
       const sheet=surface===left?entries[page].left:entries[page].right;
       return {type:'page',dir,z:point.z,sheet,surface,box:hit&&moments.pick(sheet,hit.uv.x,1-hit.uv.y,false)};
     }
-    const hit=ray.intersectObjects([room,journal],true).find(h=>!h.object.material.transparent&&h.object.visible);
+    const editing=editor?.active();
+    const hit=ray.intersectObjects([room,journal,desk],true)
+      .find(h=>!h.object.material.transparent&&h.object.visible);
     let obj=hit?.object;
+    if(editing){
+      while(obj&&!obj.userData.prop)obj=obj.parent;
+      if(obj)return {type:'layout',key:obj.userData.prop};
+    }
+    obj=hit?.object;
     while(obj&&!obj.userData.hit)obj=obj.parent;
-    return {type:obj?.userData.hit||'room',index:obj?.userData.index};
+    // Enlarge the pulls for touch without stealing taps on the foreground plant.
+    if(!obj&&view==='works'&&!area){
+      for(const {knob} of pulls){
+        const p=knob.getWorldPosition(vec()).project(lens);
+        if(Math.abs(p.z)<=1&&Math.hypot((p.x+1)*width/2-e.clientX,(1-p.y)*height/2-e.clientY)<22)
+          return {type:'blind'};
+      }
+    }
+    return {type:obj?.userData.hit||'room',index:obj?.userData.index,key:obj?.userData.prop};
   };
+  function pullHeight(){
+    return ray.ray.intersectPlane(new T.Plane(vec(0,0,1),-cordZ),vec())?.y;
+  }
   function platterAngle(){
     const point=ray.ray.intersectPlane(new T.Plane(vec(0,1,0),-.77*deck.scale.y),vec());
     if(!point)return 0;
@@ -1675,20 +1801,37 @@
     return Math.atan2(local.z,local.x+.412);
   }
   canvas.addEventListener('pointerdown',e=>{
-    if(grab||turn||travel||glide||wallTurn||e.button!==0)return;
+    if(grab||turn||travel||glide||wallTurn||(e.button!==0&&!(editor?.active()&&e.button===2)))return;
     const hit=hitPoint(e);
     canvas.setPointerCapture(e.pointerId);
-    grab={...hit,pan,origin:hit.object?.position.clone(),id:e.pointerId,x:e.clientX,y:e.clientY,yaw,rise,angle:platterAngle(),time:music.audio.currentTime,moved:false,
-      penX:penOffset.x,penZ:penOffset.z,cupX:coffee.position.x,cupZ:coffee.position.z};
-    canvas.style.cursor='grabbing';
+    grab={...hit,pan,id:e.pointerId,x:e.clientX,y:e.clientY,yaw,rise,angle:platterAngle(),time:music.audio.currentTime,moved:false};
+    if(['book','print','pencil','cup'].includes(hit.type)&&!editor?.editing()){
+      const {pose}=props.get(hit.key);
+      const delta=offsets.get(hit.key)||vec();
+      grab.plane=new T.Plane(vec(0,1,0),-({book:.25,print:.03,pencil:.05,cup:.35})[hit.type]);
+      grab.start=ray.ray.intersectPlane(grab.plane,vec());
+      grab.origin=vec(pose[0]+delta.x,0,pose[1]+delta.z);
+      grab.previous=delta;
+      targetX=lookX;targetY=lookY;
+    }
+    if(hit.type==='blind'){
+      grab.pullY=pullHeight();
+      grab.level=blindGoal=blind;
+      targetX=lookX;targetY=lookY;
+    }
+    if(hit.type==='layout'){
+      targetX=lookX;targetY=lookY;
+      editor.begin(hit.key,e,ray.ray);
+    }
+    canvas.style.cursor=hit.type==='blind'?'ns-resize':'grabbing';
     wake();
   });
   canvas.addEventListener('pointermove',e=>{
     if(travel||glide)return;
     if(!grab){
       const hit=hitPoint(e);
-      canvas.style.cursor=hit.box?'pointer':({calendar:'grab',page:'grab',desk:'default',room:'grab',record:'grab',cup:'grab',pen:'grab',move:'grab',sleeve:'ew-resize'})[hit.type]||'pointer';
-      if(!reduce.matches){
+      canvas.style.cursor=hit.box?'pointer':({layout:'grab',blind:'ns-resize',calendar:'grab',page:'grab',desk:'default',room:'grab',record:'grab',cup:'grab',pencil:'grab',book:'grab',print:'grab',photoZoom:'zoom-out',sleeve:'ew-resize'})[hit.type]||'pointer';
+      if(!reading&&!reduce.matches&&!editor?.active()){
         targetX=e.clientX/width*2-1;
         targetY=e.clientY/height*2-1;
         wake();
@@ -1698,6 +1841,7 @@
     if(grab.id!==e.pointerId)return;
     const dx=e.clientX-grab.x,dy=e.clientY-grab.y;
     if(!grab.moved&&Math.hypot(dx,dy)<5)return;
+    if(!grab.moved&&grab.type==='print'&&grab.start)stackPhoto(grab.key,true);
     grab.moved=true;
     if(view==='shelf')return;
     if(focused){
@@ -1707,18 +1851,19 @@
         const amount=clamp(distance*wallTurn.dir/Math.min(height*.56,width*.8));
         wallTurn.t=wallTurn.dir>0?amount*.84:1-amount*.84;
       }
-    }else if(grab.type==='pen'){
-      const unit=Math.max(5.42/height,7.48/width)*bookSize;
-      penOffset.x=clamp(grab.penX+dx*unit,-.13,Math.min(.64,unit*width*.5-2.04));
-      penOffset.z=clamp(grab.penZ+dy*unit,-1.02,.45);
-    }else if(grab.type==='move'){
-      const {object,origin}=grab;
-      const offset=(portrait?3.34:Math.max(5.39*width/height,7.48))/width;
-      const edge=4.32;
-      const sign=Math.sign(origin.x);
-      object.position.x=sign*clamp(sign*(origin.x+dx*offset),edge,Math.max(edge+.7,offset*width*.5));
-      object.position.z=clamp(origin.z+dy*offset,-2,2);
-      object.rotation.y=clamp(object.rotation.y+e.movementX*.001,-.36,.36);
+    }else if(grab.type==='layout'){
+      ray.setFromCamera(new T.Vector2(e.clientX/width*2-1,1-e.clientY/height*2),lens);
+      editor.drag(ray.ray,dx);
+    }else if(grab.type==='photoZoom'){
+      return;
+    }else if(grab.start){
+      ray.setFromCamera(new T.Vector2(e.clientX/width*2-1,1-e.clientY/height*2),lens);
+      const point=ray.ray.intersectPlane(grab.plane,vec());
+      if(!point)return;
+      const {key,origin,start}=grab,{pose}=props.get(key);
+      const x=clamp(origin.x+point.x-start.x,-9,13);
+      const z=clamp(origin.z+point.z-start.z,-1.65,5.1);
+      if(clearSpot(key,x,z))offsets.set(key,vec(x-pose[0],0,z-pose[1]));
     }else if(grab.type==='page'){
       if(!turn){
         const dir=portrait?(dx<0?1:-1):grab.dir;
@@ -1735,13 +1880,14 @@
       grab.angle=a;
       grab.time+=delta*5;
       music.seek(grab.time);
-    }else if(grab.type==='cup'){
-      coffee.position.x=clamp(grab.cupX+dx/height*6,2.43,2.87);
-      coffee.position.z=clamp(grab.cupZ+dy/height*5,-.855,-.37);
+    }else if(grab.type==='blind'){
+      ray.setFromCamera(new T.Vector2(e.clientX/width*2-1,1-e.clientY/height*2),lens);
+      const y=pullHeight();
+      if(y!=null&&grab.pullY!=null)positionBlind(blindGoal=clamp(grab.level+(grab.pullY-y)/2.54));
     }else if(grab.type==='sleeve'){
       sleeve.rotation.y=.128+clamp(dx/width*2,-.27,.21);
     }else if(!reading){
-      if(portrait)pan=clamp(grab.pan-dx/width*6.1,-2.29,6.12);
+      if(portrait)pan=clamp(grab.pan-dx/width*6.1,-5.32,6.12);
       else yaw=clamp(grab.yaw-dx/width*1.12,-.49,.49);
       rise=clamp(grab.rise+dy/height*.82,-.18,.39);
     }
@@ -1756,7 +1902,17 @@
     canvas.style.cursor='grab';
     if(type==='sleeve')sleeve.rotation.y=.128;
     renderer.shadowMap.needsUpdate=true;
-    if(focused){
+    if(cancelled&&held.start)offsets.set(held.key,held.previous);
+    if(type==='photoZoom'){
+      if(!cancelled&&photoFocus)photoFocus.closing=true;
+    }else if(type==='print'&&!moved&&!cancelled&&!editor?.editing()&&!reading){
+      stackPhoto(held.key,true);
+      photoFocus={id:held.key,t:0};
+    }else if(type==='layout'){
+      editor.end(cancelled);
+    }else if(type==='blind'){
+      if(!cancelled&&!moved)toggleBlind();
+    }else if(focused){
       if(wallTurn)settleCalendar(!cancelled&&(wallTurn.dir>0?wallTurn.t>.22:wallTurn.t<.78));
       else if(!moved&&!cancelled){
         if(type==='outside')focusFrame(false);
@@ -1791,7 +1947,7 @@
   ['pointerup','pointercancel','lostpointercapture'].forEach(name=>canvas.addEventListener(name,release));
   canvas.addEventListener('wheel',e=>{
     if(focused){e.preventDefault();if(Math.abs(e.deltaY)>12)startWallTurn(Math.sign(e.deltaY));return}
-    if(reading||travel||glide||view!=='works')return;
+    if(photoFocus||reading||travel||glide||view!=='works')return;
     e.preventDefault();
     zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.86,1.4);wake();
   },{passive:false});
@@ -1800,6 +1956,7 @@
   });
   canvas.onkeydown=e=>{
     if(reading)return;
+    if(e.code==='KeyB'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&view==='works'&&!area&&!travel&&!glide)toggleBlind();
     if(e.key==='Enter'&&zones.indexOf(document.body.dataset.scene)>0){isOpen=!isOpen;wake();return}
     if(e.key==='Enter'&&!travel&&view==='works'&&hasFeed){focusFrame(true);return}
     if(e.key===' '){e.preventDefault();music.toggle();}
@@ -1864,6 +2021,7 @@
     if(!started)return;
     if(document.body.dataset.scene!=='works')focused=false;
     const route=document.body.dataset.scene;
+    if(photoFocus&&route!=='works')photoFocus.closing=true;
     chooseArea(route);
     const id=focused?'frame':zones.includes(route)?'works':route;
     frameControls();
@@ -1878,6 +2036,7 @@
         wallTurn=null;leaf.visible=verso.visible=false;framed.material.color.set(0xffffff);
         repaint(framed,wallIndex);
       }
+      if(grab?.type==='layout')editor.end(true);
       if(grab?.type==='sleeve')sleeve.rotation.y=.128;
       grab=null;turn=null;
       targetX=targetY=0;last=0;
@@ -1903,7 +2062,7 @@
     effects.size(view,width,height);
     if(resized||reduce.matches)renderer.shadowMap.needsUpdate=true;
     canvas.tabIndex=id==='shelf'||focused||reading||id==='works'?0:-1;
-    canvas.ariaLabel=id==='shelf'?'点选书脊或左右切换，按 Esc 返回日常':area||glide?'点击电脑开合，点击手机亮屏，点击机器人或海报互动':focused?'向上翻页或用左右键浏览，按 Esc 回到书桌':reading?'拖动书页或按左右键翻页':id==='works'?'拖动环视，滚轮缩放。点击盆栽浇水，轻点咖啡杯冒热气，拖动可移杯。点击唱盘播放，点击墙上的相框或按 Enter 查看近况。':id==='contact'?'书桌上的信纸和信封':'湖畔插画';
+    canvas.ariaLabel=id==='shelf'?'点选书脊或左右切换，按 Esc 返回日常':area||glide?'点击电脑开合，点击手机亮屏，点击机器人或海报互动':focused?'向上翻页或用左右键浏览，按 Esc 回到书桌':reading?'拖动书页或按左右键翻页':id==='works'?'拖动环视，滚轮缩放。拖动照片、手记或笔，轻点照片放大，再点返回，轻点手记翻阅。上下拖动拉绳或按 B 开合百叶帘。点击盆栽浇水，轻点咖啡杯冒热气，拖动可移杯。点击唱盘播放，点击墙上的相框或按 Enter 查看近况。':id==='contact'?'书桌上的信纸和信封':'湖畔插画';
     wake();
   }
   let painted=false;
@@ -1987,9 +2146,35 @@
     table(room);buildWindow();plant();
     lights=lamp();studio();clockLight();
     setInterval(clockLight,30000);
-    recordPlayer();coffee=mug(room,2.55,-.66);
+    recordPlayer();coffee=mug(room,3.72,3.74);
     steam=coffeeSteam(coffee);
     stationery();readingTable();hangFrame();
+    prop('deck','唱机',deck);
+    prop('album','唱片套',sleeve);
+    prop('cup','咖啡杯',coffee);
+    prop('book','手记',journal,2.37,1.55);
+    prop('pen','铅笔',foilPen);
+    foilPen.position.set(3.53,.049,1.59);
+    foilPen.rotation.y=-.055;
+    prop('letter','信封',post.paper);
+    prop('laptop','笔记本电脑',laptop);
+    prop('phone','手机',phone);
+    bots.forEach(({g},i)=>prop('robot'+i,'机器人 '+(i+1),g));
+    if(window.installDeskEditor){
+      greeted=true;
+      mainOn=true;brightness=1;
+      switcher.setAttribute('aria-pressed','true');
+      switcher.title=switcher.ariaLabel='关闭主灯';
+      editor=window.installDeskEditor({props,canvas,T,resetTrial(){
+        offsets.clear();
+        photoFocus=null;
+        photoOrder.sort();
+        layerPhotos();
+        renderer.shadowMap.needsUpdate=true;wake();
+      },refresh(){
+        renderer.shadowMap.needsUpdate=true;wake();
+      },available:()=>view==='works'&&!travel&&!glide&&!focused});
+    }
     $('#pagePrev').onclick=()=>flip(-1);
     $('#pageNext').onclick=()=>flip(1);
     started=true;
