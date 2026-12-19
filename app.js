@@ -504,6 +504,7 @@
       if(result.ok!==true)throw new Error();
       form.reset();
       if(animation)await animation.deliver().catch(()=>{});
+      if(location.hash==='#contact')location.replace('#works');
       toast(result.receipt?'已提交寄送 · 编号 '+result.receipt:'已提交寄送，谢谢你的留言');
     }catch{
       toast('无法确认寄送结果，内容已保留');
