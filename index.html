@@ -54,7 +54,7 @@ header {
   text-shadow:0 1px 8px #15272f45; pointer-events:none;
 }
 header a { pointer-events:auto }
-.brand { display:flex; align-items:center; gap:11px; font:italic bold clamp(24px,2vw,36px)/1 var(--serif); letter-spacing:-1.5px }
+.brand { display:flex; align-items:center; gap:11px; font:600 clamp(24px,2vw,36px)/1 var(--serif); letter-spacing:-.03em }
 .brand img { width:1.43em; height:1.43em; filter:drop-shadow(0 2px 3px #13271d28) }
 .brand:hover { transform:translateY(-2px) }
 nav { display:flex; gap:clamp(28px,3.3vw,70px) }
@@ -98,7 +98,7 @@ nav a[aria-current]::after, nav a:hover::after { transform:scaleX(1) }
 .intro { position:absolute; top:21.5%; left:51.5%; color:var(--ink); z-index:1; font-size:min(6.45vw,11.9vh); pointer-events:none }
 h1 { font:inherit; line-height:1; letter-spacing:-.043em; white-space:nowrap }
 h1 i, h1 strong { display:block; font:normal 1em/1.1 var(--serif) }
-h1 i { font-style:italic; font-size:.51em; letter-spacing:-.03em; margin-left:.05em }
+h1 i { font-size:.51em; letter-spacing:.01em; margin-left:.05em }
 h1 strong { position:relative }
 h1 strong::after {
   content:""; position:absolute; right:.02em; bottom:-.056em; width:32%; height:.09em;
@@ -136,7 +136,7 @@ h1 strong::after {
 /* The only overlay on the physical sheet is its editable ink. */
 #contact::after { background:linear-gradient(#1d100990,transparent 16%,transparent 88%,#24110e35); pointer-events:none }
 #letter {
-  --pen:"STXingkai","华文行楷","HanziPen SC","Kaiti SC",KaiTi,"STKaiti",cursive;
+  --pen:Georgia,"Kaiti SC",KaiTi,"STKaiti","Songti SC",serif;
   position:absolute; top:46%; left:50%; translate:-50% -50%; z-index:1;
   width:min(74vw,101dvh,1200px); height:min(62dvh,106vw,770px);
   container-type:size; display:flex; flex-direction:column; align-items:stretch;
@@ -148,7 +148,7 @@ h1 strong::after {
   background:#a243353e; box-shadow:3px 0 0 #aa493121; pointer-events:none;
 }
 .letterhead { margin:0 7% 0 10%; height:24cqh; display:flex; align-items:center; justify-content:space-between }
-#letter h2 { font:normal min(5cqw,7.3cqh)/1 "Segoe Script","Lucida Handwriting","Snell Roundhand",cursive; transform:rotate(-3deg); white-space:nowrap }
+#letter h2 { font:normal min(5cqw,7.3cqh)/1 var(--serif); letter-spacing:.015em; white-space:nowrap }
 .postage { position:relative; width:min(28cqw,40cqh); height:min(14cqw,20cqh); transform:rotate(6deg) }
 .postage img {
   position:absolute; right:1%; top:14%; width:47%; height:66%; object-fit:cover; object-position:75%;
@@ -167,7 +167,83 @@ h1 strong::after {
 #letter :is(textarea,input)::placeholder { color:#685a48; opacity:1 }
 #letter textarea { resize:none; height:calc(6 * var(--line)); min-height:0; scrollbar-width:thin; scrollbar-color:#6545294d transparent }
 .has-room #letter textarea { background:none }
-#letter input { text-align:right; align-self:flex-end; width:42%; height:var(--line); flex:none }
+.letter-details { display:flex; align-items:baseline; gap:4%; margin:0 7% 0 10% }
+.letter-privacy { position:relative; margin:.8cqh 7% 0 10%; color:#684f3a; font:clamp(12px,2.15cqh,15px)/1.45 var(--serif) }
+.letter-privacy summary { cursor:pointer; width:max-content; padding:.15em 0 }
+.letter-privacy p {
+  position:absolute; left:0; bottom:100%; z-index:2; max-width:28em; padding:.8em 1em;
+  background:#fff6e1; border:1px solid #bba17e; box-shadow:0 3px 14px #58381926; line-height:1.7
+}
+#letter .letter-details input { margin:0; min-width:0; width:37%; text-align:right; height:var(--line) }
+#letter .letter-details input[type=email] { text-align:left; width:59%; font:clamp(12px,min(3.35cqw,3.64cqh),23px)/var(--line) var(--serif); letter-spacing:0 }
+#letter button:disabled { opacity:.55; cursor:wait }
+
+/* Layered writing paper, wax seal and sliding walnut drawer. */
+.mail-scene {
+  position:fixed; inset:0; z-index:9; display:grid; place-items:center;
+  background:radial-gradient(ellipse at 50% 42%,#59351fe8,#130e13f7);
+  backdrop-filter:blur(6px); animation:mail-dusk .28s ease-out;
+}
+@keyframes mail-dusk { from { opacity:0 } }
+.mail-stage { position:relative; width:min(94vw,81dvh,760px); aspect-ratio:1; container-type:inline-size }
+.mail-stage div { position:absolute }
+body:has(.mail-scene) output { bottom:3%; max-width:96vw; font-size:13px }
+.mail-envelope {
+  width:54%; height:29%; left:23%; top:18%; background:#bb8756; perspective:80cqw;
+  filter:drop-shadow(0 1.4cqw 1.35cqw #10080570)
+}
+.mail-note {
+  inset:2% 4%; padding:6% 5%; color:#47342a; font:3cqw var(--serif);
+  background:linear-gradient(#fff2d6 33%,transparent 33%),
+    repeating-linear-gradient(#fff2d6 0 3.2cqw,#cfbfa3 3.2cqw 3.35cqw);
+  box-shadow:0 0 .8cqw #52331460
+}
+.mail-note b {
+  position:absolute; right:5%; top:8%; width:10cqw; height:10cqw; display:grid; place-content:center;
+  text-align:center; color:#a03f2b; font:1.6cqw/1.21 Georgia,serif; letter-spacing:.1em;
+  border:.56cqw double; border-radius:50%; background:#fff2d6b0
+}
+.mail-pocket,.mail-flap { inset:0; clip-path:polygon(0 0,50% 61%,100% 0,100% 100%,0 100%) }
+.mail-pocket { background:linear-gradient(90deg,#efd2a1,#dfac72) }
+.mail-pocket::after { content:""; position:absolute; inset:0; background:linear-gradient(#ffedc9,#edbf83); clip-path:polygon(0 100%,50% 35%,100% 100%) }
+.mail-flap { transform-origin:50% 0; backface-visibility:hidden; background:linear-gradient(#fce5b4,#d5a36c); clip-path:polygon(0 0,100% 0,50% 66%) }
+.mail-wax {
+  left:43%; top:40%; width:14%; aspect-ratio:1; border-radius:48% 55% 51% 43%; display:grid; place-items:center;
+  background:radial-gradient(#a13b29 51%,#762016 55%,#be523a 62%,#762016);
+  box-shadow:0 .4cqw .6cqw #53221380; color:#f3bc86; font:3.8cqw Georgia
+}
+.mail-desk {
+  inset:43% 9% 3%; overflow:hidden; border-radius:1.3cqw;
+  border-top:2cqw solid #995833; background:linear-gradient(#140c09,#422316);
+  box-shadow:0 2cqw 5cqw #0b050495,inset 0 0 3cqw #090507
+}
+.mail-tray {
+  inset:0 4% 16%; border:1.35cqw solid #9b603a;
+  background:repeating-linear-gradient(94deg,#250f080e 0 .4cqw,transparent .5cqw 1.2cqw),linear-gradient(#31170d,#754125);
+  box-shadow:inset 0 1cqw 3cqw #150b0988,0 0 0 .4cqw #382015
+}
+.mail-tray::before,.mail-tray::after { content:""; position:absolute; top:100% }
+.mail-tray::before {
+  inset-inline:-4%; height:24%; border-radius:.6cqw; border-top:.7cqw solid #c0834f;
+  background:repeating-linear-gradient(2deg,transparent 0 .6cqw,#40211229 .7cqw .9cqw),linear-gradient(#96542d,#61301a);
+  box-shadow:0 .8cqw 1.6cqw #190b0799
+}
+.mail-tray::after {
+  left:40%; width:20%; height:7%; margin-top:4%; border-radius:1cqw;
+  background:linear-gradient(#eec07b,#8e5525 55%,#ebac56); box-shadow:0 .75cqw .6cqw #2e170d
+}
+.mail-portal { inset:1% 10%; overflow:hidden; border-radius:50%; opacity:0; transition:opacity .24s; background:radial-gradient(#080f21,#204358 55%,#ecb66d) }
+.in-flight .mail-portal { opacity:1; box-shadow:0 0 4cqw #ffda8e }
+.mail-portal i {
+  position:absolute; inset:0; border-radius:50%; border:.4cqw solid #b9e5ee; border-left-color:#ffe2a3;
+  border-right-style:dashed; box-shadow:0 0 1cqw #6cdaff; animation:mail-orbit 1.2s linear infinite paused
+}
+.in-flight i { animation-play-state:running }
+@keyframes mail-orbit {
+  from { transform:scale(.04) rotate(-35deg); opacity:.2 }
+  70% { opacity:1 }
+  to { transform:scale(1.18) rotate(38deg); opacity:0 }
+}
 #letter footer { display:flex; flex:1 0 auto; align-items:center; justify-content:center; gap:9%; min-height:40px }
 #letter button { display:flex; align-items:center; gap:.35em; font-size:clamp(17px,min(5.4cqw,5.4cqh),35px); color:#8c3929; transform:rotate(-2deg); position:relative }
 #letter button+button { color:#42574c; transform:rotate(1deg) }
@@ -181,7 +257,9 @@ body:not(.has-room) #letter { box-shadow:0 12px #d8b582,0 18px 50px #1c0c0788 }
   #letter h2 { font-size:6.4cqw }
   .postage { width:31cqw; height:16cqw }
   .letterhead { height:20cqh }
-  #letter textarea { height:calc(7 * var(--line)) }
+  #letter textarea { height:calc(6 * var(--line)) }
+  #letter .letter-details input[type=email] { width:65% }
+  #letter .letter-details input[name=signature] { width:31% }
 }
 @media(max-height:520px) {
   #letter { top:47%; height:64dvh }
@@ -477,10 +555,18 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
           </div>
         </div>
         <textarea name="message" maxlength="2000" aria-label="信件正文" placeholder="想和你说的话，写在这里……" required></textarea>
-        <input name="signature" aria-label="署名" maxlength="40" placeholder="你的署名" />
+        <div class="letter-details">
+          <input name="replyTo" type="email" maxlength="254" spellcheck="false" autocapitalize="none"
+            aria-label="期待回信？请留邮箱（选填，仅署名寄出时附上）" placeholder="期待回信？留邮箱（选填）">
+          <input name="signature" aria-label="署名" maxlength="40" placeholder="你的署名" />
+        </div>
+        <details class="letter-privacy">
+          <summary>隐私说明</summary>
+          <p>为防滥用，站长收到的每封信均包含来源 IP 和估算地区。匿名寄出会省略署名和回信邮箱。</p>
+        </details>
         <footer>
           <button type="submit" value="signed"><svg><use href="#mail"/></svg>署名寄出</button>
-          <button type="submit" value="anonymous"><svg><use href="#arrow"/></svg>匿名寄出</button>
+          <button type="submit" value="anonymous" formnovalidate title="不附署名或邮箱"><svg><use href="#arrow"/></svg>匿名寄出</button>
         </footer>
       </form>
     </section>
@@ -532,7 +618,7 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
     const output = $('output');
     output.textContent = message;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => output.textContent = '', 2400);
+    toastTimer = setTimeout(() => output.textContent = '', message.includes('编号')?7000:3000);
   }
 
   // Keep the art, interaction zones and WebGL anchors in the same frame.
@@ -941,6 +1027,52 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
     }
   }
 
+  // The drawer waits for a confirmed send before opening the portal.
+  function postLetter(){
+    if(reduce.matches || !Element.prototype.animate)return;
+    const scene=document.createElement('div');
+    scene.className='mail-scene';
+    scene.setAttribute('aria-hidden','true');
+    scene.innerHTML=`<div class="mail-stage">
+      <div class="mail-desk"><div class="mail-tray"><div class="mail-portal"></div></div></div>
+      <div class="mail-envelope">
+        <div class="mail-note"><span>Dear Yuanhao,</span><b>YUAN<br>✦<br>HOME</b></div>
+        <div class="mail-pocket"></div><div class="mail-flap"></div><div class="mail-wax">Y</div>
+      </div>
+    </div>`;
+    const part=name=>scene.querySelector('.mail-'+name);
+    for(let i=0;i<12;i++){
+      const ring=document.createElement('i');
+      ring.style.animationDelay=(-i/10)+'s';
+      part('portal').append(ring);
+    }
+    document.body.append(scene);
+    const play=(name,frames,duration,delay=0)=>part(name).animate(frames,{
+      duration,delay,fill:name==='envelope'?'forwards':'both',easing:'cubic-bezier(.35,0,.2,1)'
+    });
+    const pose=(y,scale,angle=0)=>({transform:`translateY(${y}%) scale(${scale}) rotate(${angle}deg)`});
+    play('envelope',[pose(15,1.1,-4),pose(15,1.1,-4),pose(0,.84,3)],1350);
+    play('note',[pose(-49,1),pose(-49,1),pose(-43,1),pose(0,.94)],1250);
+    part('note').querySelector('b').animate([
+      {...pose(-45,3,18),opacity:0},{...pose(0,.89,-17),opacity:1,offset:.72},pose(0,1,-14)
+    ],{duration:390,delay:120,fill:'both'});
+    play('flap',[{transform:'rotateX(180deg)'},{transform:'rotateX(0deg)'}],470,1180);
+    play('wax',[pose(0,0),pose(0,1.16),pose(0,1)],250,1540);
+    play('desk',[{opacity:0}, {opacity:1}],440,1460);
+    play('tray',[pose(-85,1),pose(0,1)],660,1710);
+    const loaded=play('envelope',[pose(0,.84,3),pose(-10,.78,-6),pose(116,.56,0)],850,2030);
+    return {
+      async deliver(){
+        await loaded.finished;
+        if(!scene.isConnected)return;
+        scene.classList.add('in-flight');
+        await play('envelope',[pose(116,.56),pose(108,.63,-7),pose(116,0,190)],990).finished;
+        await play('tray',[pose(0,1),pose(-85,1)],370).finished;
+      },
+      close(){scene.remove();}
+    };
+  }
+
   const form=$('#letter');
   $('#sentDate').textContent=new Date().toLocaleDateString('sv-SE').replaceAll('-','.');
   form.onsubmit=async e=>{
@@ -949,11 +1081,12 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
     const mode=e.submitter?.value||'signed';
     const message=form.elements.message.value.trim();
     const signature=mode==='signed'?form.elements.signature.value.trim():'';
+    const replyTo=mode==='signed'?form.elements.replyTo.value.trim():'';
     if(!message){form.elements.message.focus();return toast('先写几句话吧');}
     if(mode==='signed'&&!signature){form.elements.signature.focus();return toast('请留下署名，或选择匿名寄出');}
     // Preserve the existing hook without sending twice when an adapter takes over.
     const unhandled=form.dispatchEvent(new CustomEvent('yuanhome:send',{
-      bubbles:true,cancelable:true,detail:{mode,message,signature}
+      bubbles:true,cancelable:true,detail:{mode,message,signature,replyTo}
     }));
     if(!unhandled)return;
     const endpoint=form.dataset.endpoint;
@@ -961,25 +1094,30 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
     const buttons=form.querySelectorAll('button');
     form.setAttribute('aria-busy','true');
     buttons.forEach(button=>button.disabled=true);
-    form.elements.message.readOnly=form.elements.signature.readOnly=true;
-    toast('正在寄出……');
+    form.elements.message.readOnly=form.elements.signature.readOnly=form.elements.replyTo.readOnly=true;
+    toast(mode==='anonymous'?'正在匿名寄出，不附署名或邮箱':'正在寄出……');
+    let animation;
     try{
+      try{animation=postLetter();}catch{/* Motion is optional. */}
       const response=await fetch(endpoint,{
         method:'POST',headers:{'Content-Type':'application/json'},
         credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000),
-        body:JSON.stringify({mode,message,signature})
+        body:JSON.stringify({mode,message,signature,...(replyTo?{replyTo}:{})})
       });
       if(response.status===429)return toast('寄信太频繁，请稍后再试');
-      if(response.status===400||response.status===413)return toast('请检查正文和署名的长度与格式');
+      if(response.status===400||response.status===413)return toast('请检查正文、署名或回信邮箱格式');
       if(!response.ok)return toast('暂时无法寄出，请稍后再试');
-      if((await response.json()).ok!==true)throw new Error();
+      const result=await response.json();
+      if(result.ok!==true)throw new Error();
       form.reset();
-      toast('信已寄出，谢谢你的留言');
+      if(animation)await animation.deliver().catch(()=>{});
+      toast(result.receipt?'已提交寄送 · 编号 '+result.receipt:'已提交寄送，谢谢你的留言');
     }catch{
       toast('无法确认寄送结果，内容已保留');
     }finally{
+      animation?.close();
       buttons.forEach(button=>button.disabled=false);
-      form.elements.message.readOnly=form.elements.signature.readOnly=false;
+      form.elements.message.readOnly=form.elements.signature.readOnly=form.elements.replyTo.readOnly=false;
       form.removeAttribute('aria-busy');
     }
   };
@@ -3040,7 +3178,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     whenIdle(()=>{
       const script=document.createElement('script');
       script.onerror=failed;
-      script.src=location.hostname==='127.0.0.1'?'moments.js':'moments.js?v=2';
+      script.src=location.hostname==='127.0.0.1'?'moments.js':'moments.js?v=3';
       script.onload=async()=>{
         const feed=window.moments;
         const rows=await feed.feed();

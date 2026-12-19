@@ -2,7 +2,9 @@
 (() => {
   'use strict';
   const $=s=>document.querySelector(s);
-  const serif='Georgia, "Songti SC", SimSun, serif';
+  const serif='Georgia, "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", STSong, SimSun, serif';
+  const bodyFont='41px '+serif;
+  const segmenter=Intl.Segmenter && new Intl.Segmenter('zh',{granularity:'grapheme'});
   const pad=n=>String(n).padStart(2,'0');
   const measure=document.createElement('canvas').getContext('2d');
   function wrap(text,font,width){
@@ -11,8 +13,19 @@
     const lines=[];
     for(const paragraph of text.split(/\r?\n/)){
       let line='';
-      for(const ch of paragraph){
-        if(measure.measureText(line+ch).width>width&&line){lines.push(line);line=''}
+      const glyphs=segmenter?Array.from(segmenter.segment(paragraph),s=>s.segment):[...paragraph];
+      for(const ch of glyphs){
+        if(measure.measureText(line+ch).width>width&&line){
+          // Keep closing punctuation with its previous character and avoid splitting Latin words.
+          const tail=line.match(/[a-z0-9]+$/i)?.[0];
+          let carry='';
+          if(tail && tail!==line && /[a-z0-9]/i.test(ch))carry=tail;
+          else if(/[（《“‘【「『]$/.test(line)||/^[，。？！、；：）》”’】」』…]/.test(ch))
+            carry=segmenter?Array.from(segmenter.segment(line),s=>s.segment).pop():[...line].pop();
+          if(carry && carry!==line && measure.measureText(carry+ch).width<=width){
+            lines.push(line.slice(0,-carry.length));line=carry;
+          }else{lines.push(line);line=''}
+        }
         line+=ch;
       }
       lines.push(line);
@@ -100,8 +113,8 @@
     for(const [i,m] of rows.entries()){
       const parts=dates.formatToParts(m.time);
       const d=Object.fromEntries(parts.map(p=>[p.type,p.value]));
-      const date=d.year+' . '+d.month+' . '+d.day;
-      const lines=wrap(m.text,'44px '+serif,775);
+      const date=d.year+' 年 '+d.month+' 月 '+d.day+' 日';
+      const lines=wrap(m.text,bodyFont,790);
       let part=0;
       const remaining=m.media.slice();
       do{
@@ -155,23 +168,24 @@
     const w=c.canvas.width,h=c.canvas.height;
     if(wall){c.fillStyle='#fff9e9';c.fillRect(0,0,w,h)}
     if(!sheet)return [];
-    const boxes=[],x=wall?66:left?80:121,span=wall?w-132:798;
+    const boxes=[],x=wall?92:left?80:121,span=wall?w-184:798;
     const top=wall?128:144;
-    text(c,sheet.date,x+span,top,wall?'italic 43px Georgia':'italic 42px Georgia','#76503a','right');
-    c.fillStyle='#b8a58a';c.fillRect(x,top+35,span,2);
+    text(c,'日  常  手  记',x,top,'29px '+serif,'#8b5038');
+    text(c,sheet.date,x+span,top,'32px '+serif,'#755744','right');
+    c.fillStyle='#b8a58a';c.fillRect(x,top+28,span,1.6);
+    c.fillStyle='#97563b';c.fillRect(x,top+26,52,5);
     if(wall){
       for(let i=0;i<12;i++){
         c.fillStyle='#66503e';c.beginPath();c.arc(91+i*(w-182)/11,33,9,0,Math.PI*2);c.fill();
       }
     }
     const lines=sheet.lines,media=sheet.media;
-    const size=wall?45:44;
-    const step=wall?65:73;
+    const step=wall?71:77;
     const hasMedia=media.length>0;
-    const start=top+120;
-    lines.forEach((line,i)=>text(c,line,x,start+i*step,size+'px '+serif,'#3c362c'));
+    const start=top+119;
+    lines.forEach((line,i)=>text(c,line,x,start+i*step,bodyFont,'#342f29'));
     if(hasMedia){
-      const y=lines.length?start+step*lines.length:top+96;
+      const y=lines.length?start+step*lines.length+12:top+88;
       const height=h-y-(wall?82:118);
       const visible=sheet.large?[sheet.large]:media,n=visible.length;
       const cols=n>4?3:Math.min(2,n),rows=Math.ceil(n/cols),gap=16;

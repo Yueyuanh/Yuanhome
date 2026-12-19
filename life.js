@@ -1853,7 +1853,7 @@
     whenIdle(()=>{
       const script=document.createElement('script');
       script.onerror=failed;
-      script.src=location.hostname==='127.0.0.1'?'moments.js':'moments.js?v=2';
+      script.src=location.hostname==='127.0.0.1'?'moments.js':'moments.js?v=3';
       script.onload=async()=>{
         const feed=window.moments;
         const rows=await feed.feed();

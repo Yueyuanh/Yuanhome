@@ -11,7 +11,7 @@
     const output = $('output');
     output.textContent = message;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => output.textContent = '', 2400);
+    toastTimer = setTimeout(() => output.textContent = '', message.includes('编号')?7000:3000);
   }
 
   // Keep the art, interaction zones and WebGL anchors in the same frame.
@@ -420,6 +420,52 @@
     }
   }
 
+  // The drawer waits for a confirmed send before opening the portal.
+  function postLetter(){
+    if(reduce.matches || !Element.prototype.animate)return;
+    const scene=document.createElement('div');
+    scene.className='mail-scene';
+    scene.setAttribute('aria-hidden','true');
+    scene.innerHTML=`<div class="mail-stage">
+      <div class="mail-desk"><div class="mail-tray"><div class="mail-portal"></div></div></div>
+      <div class="mail-envelope">
+        <div class="mail-note"><span>Dear Yuanhao,</span><b>YUAN<br>✦<br>HOME</b></div>
+        <div class="mail-pocket"></div><div class="mail-flap"></div><div class="mail-wax">Y</div>
+      </div>
+    </div>`;
+    const part=name=>scene.querySelector('.mail-'+name);
+    for(let i=0;i<12;i++){
+      const ring=document.createElement('i');
+      ring.style.animationDelay=(-i/10)+'s';
+      part('portal').append(ring);
+    }
+    document.body.append(scene);
+    const play=(name,frames,duration,delay=0)=>part(name).animate(frames,{
+      duration,delay,fill:name==='envelope'?'forwards':'both',easing:'cubic-bezier(.35,0,.2,1)'
+    });
+    const pose=(y,scale,angle=0)=>({transform:`translateY(${y}%) scale(${scale}) rotate(${angle}deg)`});
+    play('envelope',[pose(15,1.1,-4),pose(15,1.1,-4),pose(0,.84,3)],1350);
+    play('note',[pose(-49,1),pose(-49,1),pose(-43,1),pose(0,.94)],1250);
+    part('note').querySelector('b').animate([
+      {...pose(-45,3,18),opacity:0},{...pose(0,.89,-17),opacity:1,offset:.72},pose(0,1,-14)
+    ],{duration:390,delay:120,fill:'both'});
+    play('flap',[{transform:'rotateX(180deg)'},{transform:'rotateX(0deg)'}],470,1180);
+    play('wax',[pose(0,0),pose(0,1.16),pose(0,1)],250,1540);
+    play('desk',[{opacity:0}, {opacity:1}],440,1460);
+    play('tray',[pose(-85,1),pose(0,1)],660,1710);
+    const loaded=play('envelope',[pose(0,.84,3),pose(-10,.78,-6),pose(116,.56,0)],850,2030);
+    return {
+      async deliver(){
+        await loaded.finished;
+        if(!scene.isConnected)return;
+        scene.classList.add('in-flight');
+        await play('envelope',[pose(116,.56),pose(108,.63,-7),pose(116,0,190)],990).finished;
+        await play('tray',[pose(0,1),pose(-85,1)],370).finished;
+      },
+      close(){scene.remove();}
+    };
+  }
+
   const form=$('#letter');
   $('#sentDate').textContent=new Date().toLocaleDateString('sv-SE').replaceAll('-','.');
   form.onsubmit=async e=>{
@@ -428,11 +474,12 @@
     const mode=e.submitter?.value||'signed';
     const message=form.elements.message.value.trim();
     const signature=mode==='signed'?form.elements.signature.value.trim():'';
+    const replyTo=mode==='signed'?form.elements.replyTo.value.trim():'';
     if(!message){form.elements.message.focus();return toast('先写几句话吧');}
     if(mode==='signed'&&!signature){form.elements.signature.focus();return toast('请留下署名，或选择匿名寄出');}
     // Preserve the existing hook without sending twice when an adapter takes over.
     const unhandled=form.dispatchEvent(new CustomEvent('yuanhome:send',{
-      bubbles:true,cancelable:true,detail:{mode,message,signature}
+      bubbles:true,cancelable:true,detail:{mode,message,signature,replyTo}
     }));
     if(!unhandled)return;
     const endpoint=form.dataset.endpoint;
@@ -440,25 +487,30 @@
     const buttons=form.querySelectorAll('button');
     form.setAttribute('aria-busy','true');
     buttons.forEach(button=>button.disabled=true);
-    form.elements.message.readOnly=form.elements.signature.readOnly=true;
-    toast('正在寄出……');
+    form.elements.message.readOnly=form.elements.signature.readOnly=form.elements.replyTo.readOnly=true;
+    toast(mode==='anonymous'?'正在匿名寄出，不附署名或邮箱':'正在寄出……');
+    let animation;
     try{
+      try{animation=postLetter();}catch{/* Motion is optional. */}
       const response=await fetch(endpoint,{
         method:'POST',headers:{'Content-Type':'application/json'},
         credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000),
-        body:JSON.stringify({mode,message,signature})
+        body:JSON.stringify({mode,message,signature,...(replyTo?{replyTo}:{})})
       });
       if(response.status===429)return toast('寄信太频繁，请稍后再试');
-      if(response.status===400||response.status===413)return toast('请检查正文和署名的长度与格式');
+      if(response.status===400||response.status===413)return toast('请检查正文、署名或回信邮箱格式');
       if(!response.ok)return toast('暂时无法寄出，请稍后再试');
-      if((await response.json()).ok!==true)throw new Error();
+      const result=await response.json();
+      if(result.ok!==true)throw new Error();
       form.reset();
-      toast('信已寄出，谢谢你的留言');
+      if(animation)await animation.deliver().catch(()=>{});
+      toast(result.receipt?'已提交寄送 · 编号 '+result.receipt:'已提交寄送，谢谢你的留言');
     }catch{
       toast('无法确认寄送结果，内容已保留');
     }finally{
+      animation?.close();
       buttons.forEach(button=>button.disabled=false);
-      form.elements.message.readOnly=form.elements.signature.readOnly=false;
+      form.elements.message.readOnly=form.elements.signature.readOnly=form.elements.replyTo.readOnly=false;
       form.removeAttribute('aria-busy');
     }
   };
