@@ -168,12 +168,6 @@ h1 strong::after {
 #letter textarea { resize:none; height:calc(6 * var(--line)); min-height:0; scrollbar-width:thin; scrollbar-color:#6545294d transparent }
 .has-room #letter textarea { background:none }
 .letter-details { display:flex; align-items:baseline; gap:4%; margin:0 7% 0 10% }
-.letter-privacy { position:relative; margin:.8cqh 7% 0 10%; color:#684f3a; font:clamp(12px,2.15cqh,15px)/1.45 var(--serif) }
-.letter-privacy summary { cursor:pointer; width:max-content; padding:.15em 0 }
-.letter-privacy p {
-  position:absolute; left:0; bottom:100%; z-index:2; max-width:28em; padding:.8em 1em;
-  background:#fff6e1; border:1px solid #bba17e; box-shadow:0 3px 14px #58381926; line-height:1.7
-}
 #letter .letter-details input { margin:0; min-width:0; width:37%; text-align:right; height:var(--line) }
 #letter .letter-details input[type=email] { text-align:left; width:59%; font:clamp(12px,min(3.35cqw,3.64cqh),23px)/var(--line) var(--serif); letter-spacing:0 }
 #letter button:disabled { opacity:.55; cursor:wait }
@@ -560,10 +554,6 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
             aria-label="期待回信？请留邮箱（选填，仅署名寄出时附上）" placeholder="期待回信？留邮箱（选填）">
           <input name="signature" aria-label="署名" maxlength="40" placeholder="你的署名" />
         </div>
-        <details class="letter-privacy">
-          <summary>隐私说明</summary>
-          <p>为防滥用，站长收到的每封信均包含来源 IP 和估算地区。匿名寄出会省略署名和回信邮箱。</p>
-        </details>
         <footer>
           <button type="submit" value="signed"><svg><use href="#mail"/></svg>署名寄出</button>
           <button type="submit" value="anonymous" formnovalidate title="不附署名或邮箱"><svg><use href="#arrow"/></svg>匿名寄出</button>
