@@ -463,8 +463,10 @@
       put(root,combined,material,0,0,0);
     }
   }
+  let watering,steam;
   function plant(){
     const pot=group(room,2.85,0,-1.99);
+    pot.userData.hit='plant';
     pot.scale.setScalar(.76);
     ao(pot,1.85,1.6,0,0);
     const clay=paint(0xa6583c);
@@ -472,9 +474,10 @@
     ring(pot,clay,.54,.036,0,.93,0);
     cyl(pot,coal,.49,.11,0,.94,0);
     const greens=[0x2f5036,0x5f823a,0x6c883e,0x486435,0x839747].map(color=>paint(color,{side:T.DoubleSide}));
+    const foliage=group(pot,0,.97,0);
     for(let i=0;i<12;i++){
       const a=i*2.39, h=1.12+rand()*1.37, length=.45+rand()*.83;
-      const branch=group(pot,0,.97,0);
+      const branch=group(foliage);
       branch.rotation.y=a;
       const path=[[0,0,0],[length*.18,h*.6,0],[length*.68,h*.96,0],[length,h,0]];
       tube(branch,greens[0],.013,path);
@@ -493,7 +496,110 @@
         put(leaf,geo,greens[(i+j)%greens.length],0,0,0);
       }
     }
-    batchParts(pot);
+    batchParts(foliage);
+    // Pivot the can around the spout so the stream always meets its tip.
+    const can=group(pot,-.42,3.78,.54);
+    const enamel=paint(0x427771,{roughness:.38,metalness:.2});
+    cyl(can,enamel,.45,.86,-1.44,-.18,0,.52);
+    ring(can,brass,.46,.035,-1.44,.25,0);
+    ring(can,brass,.51,.025,-1.44,-.57,0);
+    cyl(can,coal,.415,.018,-1.44,.254,0);
+    tube(can,brass,.054,[[-1.78,.11,0],[-2.28,.17,0],[-2.36,-.24,0],[-1.85,-.48,0]]);
+    tube(can,enamel,.085,[[-1.11,-.43,0],[-.85,-.42,0],[-.34,-.16,0],[0,0,0]]);
+    cyl(can,brass,.156,.17,0,0,0,.086).rotation.z=-1.13;
+    batchParts(can);
+    can.traverse(o=>{
+      o.castShadow=false;
+      o.raycast=()=>{};
+    });
+    const rain=new T.InstancedMesh(new T.SphereGeometry(1,8,6),
+      basic(0xadeaff,{transparent:true,opacity:.86,depthWrite:false}),36);
+    rain.frustumCulled=false;
+    rain.raycast=()=>{};
+    pot.add(rain);
+    const drop=new T.Object3D();
+    can.visible=rain.visible=false;
+    watering=deskEffect(3.1,(t,still)=>{
+      const presence=ease(t/.42)*ease((3.1-t)/.52);
+      const tilt=ease((t-.32)/.43)*ease((2.64-t)/.45);
+      can.visible=rain.visible=t>0;
+      can.scale.setScalar(.82*presence);
+      can.rotation.z=-.72*tilt;
+      foliage.rotation.z=still?0:.032*Math.sin(10*t)*ease(t-.7)*ease((3.1-t)/.75);
+      let count=0;
+      for(let i=0;i<36;i++){
+        const age=(t-.69-i*.016)%.576;
+        if(age<0||age>.5||t-age>2.1)continue;
+        const p=age/.5,angle=i*2.4;
+        const dx=.28+.26*Math.cos(angle),dz=-.38+.22*Math.sin(angle);
+        drop.position.set(can.position.x+p*dx,can.position.y-2.78*p*p,can.position.z+p*dz);
+        drop.scale.set(.024,.043+.074*p,.024);
+        drop.rotation.z=Math.atan2(dx,5.56*p);
+        drop.updateMatrix();
+        rain.setMatrixAt(count++,drop.matrix);
+      }
+      rain.count=count;
+      rain.instanceMatrix.needsUpdate=true;
+    });
+  }
+
+  // Reuse each effect across taps, and give the render loop back to idle when done.
+  function deskEffect(duration,drawEffect){
+    let start=null;
+    return {
+      play(){start=performance.now();wake();},
+      update(now){
+        if(start===null)return false;
+        const still=reduce.matches,age=(now-start)/1000;
+        if(view!=='works'||travel||glide||age>=(still?1.2:duration)){
+          start=null;
+          drawEffect(0,true);
+          return false;
+        }
+        drawEffect(still?1.54:Math.max(.001,age),still);
+        return true;
+      }
+    };
+  }
+
+  function coffeeSteam(cup){
+    // A soft cross-section on three curved strips rising from the liquid.
+    const mist=texture(64,128,(c,w,h)=>{
+      const across=c.createLinearGradient(0,0,w,0);
+      for(const [offset,alpha] of [[0,0],[.34,.26],[.5,1],[.66,.26],[1,0]])
+        across.addColorStop(offset,'rgba(255,255,255,'+alpha+')');
+      c.fillStyle=across;c.fillRect(0,0,w,h);
+      c.globalCompositeOperation='destination-in';
+      const along=c.createLinearGradient(0,0,0,h);
+      along.addColorStop(0,'transparent');along.addColorStop(.68,'white');along.addColorStop(1,'transparent');
+      c.fillStyle=along;c.fillRect(0,0,w,h);
+    });
+    const wisps=Array.from({length:3},(_,i)=>{
+      const material=basic(0xfff9ea,{map:mist,transparent:true,side:T.DoubleSide,depthWrite:false});
+      const strip=put(cup,new T.PlaneGeometry(1,1,1,32),material,(i-1)*.165,.72,(i%2)*.12);
+      strip.visible=strip.frustumCulled=false;
+      strip.raycast=()=>{};
+      return strip;
+    });
+    return deskEffect(4.6,t=>{
+      wisps.forEach((strip,i)=>{
+        const lift=t-i*.22;
+        strip.visible=lift>0;
+        if(!strip.visible)return;
+        strip.material.opacity=.62*ease(lift/.45)*ease((4.6-t)/1.3);
+        const pos=strip.geometry.attributes.position;
+        for(let row=0;row<=32;row++){
+          const u=1-row/32,phase=8*u-3.2*lift+i*2.2;
+          const x=(.025+.092*u)*Math.sin(phase)+.12*u*u;
+          const y=u*(1.33+.19*Math.sin(i*4))*ease(lift/1.55)+.42*ease(t-3.48);
+          const z=.064*u*Math.cos(phase);
+          const r=.05+.17*u;
+          pos.setXYZ(row*2,x-r,y,z);
+          pos.setXYZ(row*2+1,x+r,y,z);
+        }
+        pos.needsUpdate=true;
+      });
+    });
   }
   let lampOn=true;
   function lamp(){
@@ -1342,6 +1448,8 @@
     }
   }
   function handleObject(type,index){
+    if(type==='plant')watering.play();
+    if(type==='cup')steam.play();
     if(type==='computer')isOpen=!isOpen;
     if(type==='phone')phoneOn=!phoneOn;
     if(type==='robot'){
@@ -1713,6 +1821,7 @@
     if((travel&&(view==='about'||view==='contact'))||turn||grab)renderer.shadowMap.needsUpdate=true;
     advanceRoute(cameraDt);
     const studioMotion=moveStudio(cameraDt,now);
+    const pouring=watering.update(now),steaming=steam.update(now);
     const goal=Number(mainOn);
     brightness+=clamp(goal-brightness,-cameraDt*1.7,cameraDt*1.7);
     if(reduce.matches)brightness=goal;
@@ -1744,7 +1853,7 @@
     }
     renderer.render(scene,lens);
     const roomMoving=view==='works'&&(changing>0||Math.abs(spinning-Number(playing))>.001||(playing&&!reduce.matches));
-    if(visiting||brightness!==goal||studioMotion||travel||wallTurn?.to!=null||turn?.target!=null||seasonFade<1||roomMoving||
+    if(visiting||brightness!==goal||studioMotion||pouring||steaming||travel||wallTurn?.to!=null||turn?.target!=null||seasonFade<1||roomMoving||
       (accents.visible&&!reduce.matches)||
       Math.abs(targetX-lookX)+Math.abs(targetY-lookY)>.001)wake();
   }
@@ -1794,7 +1903,7 @@
     effects.size(view,width,height);
     if(resized||reduce.matches)renderer.shadowMap.needsUpdate=true;
     canvas.tabIndex=id==='shelf'||focused||reading||id==='works'?0:-1;
-    canvas.ariaLabel=id==='shelf'?'点选书脊或左右切换，按 Esc 返回日常':area||glide?'点击电脑开合，点击手机亮屏，点击机器人或海报互动':focused?'向上翻页或用左右键浏览，按 Esc 回到书桌':reading?'拖动书页或按左右键翻页':id==='works'?'拖动环视，滚轮缩放。点击唱盘播放，点击墙上的相框或按 Enter 查看近况。':id==='contact'?'书桌上的信纸和信封':'湖畔插画';
+    canvas.ariaLabel=id==='shelf'?'点选书脊或左右切换，按 Esc 返回日常':area||glide?'点击电脑开合，点击手机亮屏，点击机器人或海报互动':focused?'向上翻页或用左右键浏览，按 Esc 回到书桌':reading?'拖动书页或按左右键翻页':id==='works'?'拖动环视，滚轮缩放。点击盆栽浇水，轻点咖啡杯冒热气，拖动可移杯。点击唱盘播放，点击墙上的相框或按 Enter 查看近况。':id==='contact'?'书桌上的信纸和信封':'湖畔插画';
     wake();
   }
   let painted=false;
@@ -1879,6 +1988,7 @@
     lights=lamp();studio();clockLight();
     setInterval(clockLight,30000);
     recordPlayer();coffee=mug(room,2.55,-.66);
+    steam=coffeeSteam(coffee);
     stationery();readingTable();hangFrame();
     $('#pagePrev').onclick=()=>flip(-1);
     $('#pageNext').onclick=()=>flip(1);

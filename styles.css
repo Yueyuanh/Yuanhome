@@ -47,6 +47,14 @@ header a { pointer-events:auto }
 .brand { display:flex; align-items:center; gap:11px; font:600 clamp(24px,2vw,36px)/1 var(--serif); letter-spacing:-.03em }
 .brand img { width:1.43em; height:1.43em; filter:drop-shadow(0 2px 3px #13271d28) }
 .brand:hover { transform:translateY(-2px) }
+.brand { position:relative }
+#built {
+  position:absolute; left:0; top:calc(100% + 7px); white-space:nowrap; pointer-events:none;
+  font:normal 12px/1.4 var(--serif); letter-spacing:.08em; font-variant-numeric:tabular-nums;
+  opacity:0; translate:0 -3px; transition:opacity .35s,translate .35s;
+}
+.brand:is(:hover,:focus-visible) #built { opacity:.74; translate:0 0 }
+@media(prefers-reduced-motion:reduce) { #built { transition:none; translate:none } }
 nav { display:flex; gap:clamp(28px,3.3vw,70px) }
 nav a { position:relative; text-align:center; letter-spacing:.14em; font-size:clamp(15px,1.18vw,21px); font-weight:550 }
 nav small { display:block; font:500 .58em/1.6 'Segoe UI',sans-serif; text-transform:uppercase; letter-spacing:.19em }
