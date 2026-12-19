@@ -463,7 +463,7 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
     </section>
 
     <section id="contact" aria-label="写信" inert>
-      <form id="letter" aria-labelledby="letterHeading" autocomplete="off">
+      <form id="letter" method="post" data-endpoint="https://yuanhome-letter.yueyuanhaoo.workers.dev/api/letter" aria-labelledby="letterHeading" autocomplete="off">
         <div class="letterhead">
           <h2 id="letterHeading">Dear Yuanhao,</h2>
           <div class="postage" aria-hidden="true">
@@ -476,7 +476,7 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
             </svg>
           </div>
         </div>
-        <textarea name="message" aria-label="信件正文" placeholder="想和你说的话，写在这里……" required></textarea>
+        <textarea name="message" maxlength="2000" aria-label="信件正文" placeholder="想和你说的话，写在这里……" required></textarea>
         <input name="signature" aria-label="署名" maxlength="40" placeholder="你的署名" />
         <footer>
           <button type="submit" value="signed"><svg><use href="#mail"/></svg>署名寄出</button>
@@ -943,18 +943,45 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
 
   const form=$('#letter');
   $('#sentDate').textContent=new Date().toLocaleDateString('sv-SE').replaceAll('-','.');
-  form.onsubmit=e=>{
+  form.onsubmit=async e=>{
     e.preventDefault();
+    if(form.hasAttribute('aria-busy'))return;
     const mode=e.submitter?.value||'signed';
     const message=form.elements.message.value.trim();
     const signature=mode==='signed'?form.elements.signature.value.trim():'';
     if(!message){form.elements.message.focus();return toast('先写几句话吧');}
     if(mode==='signed'&&!signature){form.elements.signature.focus();return toast('请留下署名，或选择匿名寄出');}
-    // A future delivery adapter can claim this event with preventDefault().
+    // Preserve the existing hook without sending twice when an adapter takes over.
     const unhandled=form.dispatchEvent(new CustomEvent('yuanhome:send',{
       bubbles:true,cancelable:true,detail:{mode,message,signature}
     }));
-    if(unhandled)toast('寄信功能尚未接通，信件未发送');
+    if(!unhandled)return;
+    const endpoint=form.dataset.endpoint;
+    if(!endpoint)return toast('寄信功能尚未接通，信件未发送');
+    const buttons=form.querySelectorAll('button');
+    form.setAttribute('aria-busy','true');
+    buttons.forEach(button=>button.disabled=true);
+    form.elements.message.readOnly=form.elements.signature.readOnly=true;
+    toast('正在寄出……');
+    try{
+      const response=await fetch(endpoint,{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000),
+        body:JSON.stringify({mode,message,signature})
+      });
+      if(response.status===429)return toast('寄信太频繁，请稍后再试');
+      if(response.status===400||response.status===413)return toast('请检查正文和署名的长度与格式');
+      if(!response.ok)return toast('暂时无法寄出，请稍后再试');
+      if((await response.json()).ok!==true)throw new Error();
+      form.reset();
+      toast('信已寄出，谢谢你的留言');
+    }catch{
+      toast('无法确认寄送结果，内容已保留');
+    }finally{
+      buttons.forEach(button=>button.disabled=false);
+      form.elements.message.readOnly=form.elements.signature.readOnly=false;
+      form.removeAttribute('aria-busy');
+    }
   };
   // The physical turntable and the persistent music player use one audio source.
   const idle={paused:true,currentTime:0,duration:0};
