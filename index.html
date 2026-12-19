@@ -2,16 +2,21 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#68a7d6">
   <title>YueYuanhao · Yuanhome</title>
   <meta name="description" content="YueYuanhao 的湖畔小屋，听音乐，翻手记，看湖边的四季。">
   <link rel="icon" href="assets/site/house.svg">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="assets/site/room.css">
+  <script defer src="assets/site/prints.js"></script>
+  <script defer src="assets/site/desk-photos.js"></script>
+  <script defer src="assets/site/posters.js"></script>
+  <script defer src="assets/site/layout.js"></script>
   <script defer src="app.js"></script>
   <script defer src="assets/vendor/three.min.js"></script>
   <script defer src="world.js"></script>
-  <script defer src="assets/site/views.js"></script>
   <script defer src="life.js"></script>
 </head>
 <body data-scene="home">
@@ -31,14 +36,15 @@
     <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
   </svg>
   <header>
-    <a class="brand" href="#home" aria-label="Yuanhome 首页">
+    <a class="brand" href="#home" aria-label="Yuanhome 首页" aria-describedby="built">
       <img src="assets/site/house.svg" alt="" width="44" height="44">Yuanhome
+      <time id="built"></time>
     </a>
     <nav aria-label="主导航">
       <a href="#home" aria-current="page">首页<small>Home</small></a>
       <a href="#works">日常<small>Life</small></a>
-      <a href="#about">手记<small>Journal</small></a>
-      <a href="#contact">联系<small>Contact</small></a>
+      <a href="#hobbies">爱好<small>Hobbies</small></a>
+      <a href="#work">工作<small>Work</small></a>
     </nav>
   </header>
   <main>
@@ -78,9 +84,13 @@
       </div>
     </section>
 
+    <section id="hobbies" aria-label="爱好" inert></section>
+    <section id="work" aria-label="工作" inert></section>
+    <section id="shelf" aria-label="书架" inert></section>
     <section id="about" aria-label="四季手记" inert>
       <article class="indoor-fallback" id="transcript" aria-live="polite"></article>
       <div class="folios">
+        <button id="journalJump" class="note-link" hidden>翻至近况</button>
         <button id="pagePrev" aria-label="往前翻"><svg class="reverse"><use href="#arrow"/></svg></button>
         <span id="folio"></span>
         <button id="pageNext" aria-label="往后翻"><svg><use href="#arrow"/></svg></button>
@@ -88,7 +98,7 @@
     </section>
 
     <section id="contact" aria-label="写信" inert>
-      <form id="letter" aria-labelledby="letterHeading" autocomplete="off">
+      <form id="letter" method="post" data-endpoint="https://yuanhome-letter.yueyuanhaoo.workers.dev/api/letter" aria-labelledby="letterHeading" autocomplete="off">
         <div class="letterhead">
           <h2 id="letterHeading">Dear Yuanhao,</h2>
           <div class="postage" aria-hidden="true">
@@ -101,11 +111,15 @@
             </svg>
           </div>
         </div>
-        <textarea name="message" aria-label="信件正文" placeholder="想和你说的话，写在这里……" required></textarea>
-        <input name="signature" aria-label="署名" maxlength="40" placeholder="你的署名" />
+        <textarea name="message" maxlength="2000" aria-label="信件正文" placeholder="想和你说的话，写在这里……" required></textarea>
+        <div class="letter-details">
+          <input name="replyTo" type="email" maxlength="254" spellcheck="false" autocapitalize="none"
+            aria-label="期待回信？请留邮箱（选填，仅署名寄出时附上）" placeholder="期待回信？留邮箱（选填）">
+          <input name="signature" aria-label="署名" maxlength="40" placeholder="你的署名" />
+        </div>
         <footer>
           <button type="submit" value="signed"><svg><use href="#mail"/></svg>署名寄出</button>
-          <button type="submit" value="anonymous"><svg><use href="#arrow"/></svg>匿名寄出</button>
+          <button type="submit" value="anonymous" formnovalidate title="不附署名或邮箱"><svg><use href="#arrow"/></svg>匿名寄出</button>
         </footer>
       </form>
     </section>
@@ -125,7 +139,22 @@
       <input type="range" min="0" max="100" value="44" id="volume" aria-label="音乐音量">
     </div>
   </div>
+  <dialog id="welcome" aria-labelledby="hello">
+    <h2 id="hello"></h2>
+    <p>要我帮你打开主灯吗？</p>
+    <div><button id="noLight">就这样吧</button><button id="yesLight">打开主灯</button></div>
+  </dialog>
+  <button id="mainLight" class="glass" aria-pressed="false" aria-label="打开主灯" title="打开主灯">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v4M9 6h6l5 8H4zM9 14a3 3 0 0 0 6 0M5 18l-2 2m16-2 2 2m-9-1v3"/></svg>
+  </button>
   <button id="full" class="glass" aria-label="全屏" title="全屏"><svg><use href="#expand"/></svg></button>
   <output role="status"></output>
+  <div id="frameTools" hidden>
+    <button id="newer" aria-label="较新一页"><svg class="reverse"><use href="#arrow"/></svg></button>
+    <span id="frameCount" aria-live="polite"></span>
+    <button id="older" aria-label="较早一页"><svg><use href="#arrow"/></svg></button>
+    <button id="leaveFrame">回到书桌</button>
+  </div>
+  <div id="mediaStatus" role="status"></div>
 </body>
 </html>

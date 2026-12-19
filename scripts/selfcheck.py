@@ -1,5 +1,6 @@
 """Check static site references from any working directory. No dependencies."""
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 import argparse
@@ -56,7 +57,8 @@ if inventory.seasons != {"spring", "summer", "autumn", "winter"}:
     errors.append("Expected all four seasons")
 life = (ROOT / "life.js").read_text(encoding="utf-8-sig")
 views = re.findall(r"view:'([^']+)'", life)
-textures = (ROOT / "assets/site/views.js").read_text(encoding="utf-8-sig")
+inventory.files.update({"assets/site/views.js", "moments.js"})
+textures = (ROOT / "assets/site/prints.js").read_text(encoding="utf-8-sig")
 if not views or any(f'"{key}":"data:image/' not in textures for key in views):
     errors.append("Check the journal textures in assets/site/views.js")
 for name in inventory.seasons:
@@ -84,7 +86,7 @@ for name in sorted(inventory.files):
         errors.append(f"Missing or empty file {name}")
 node = shutil.which("node")
 if node:
-    for name in ("app.js", "world.js", "life.js"):
+    for name in ("app.js", "world.js", "life.js", "moments.js"):
         subprocess.run([node, "--check", str(ROOT / name)], check=True)
 if errors:
     raise SystemExit("\n".join(errors))
@@ -102,6 +104,26 @@ if args.dist or args.pack or args.branch:
         target = dist / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, target)
+    # On Pages only the HTML and Three.js need to arrive before the first render.
+    html = (dist / "index.html").read_text(encoding="utf8")
+    built = datetime.now(timezone(timedelta(hours=8))).replace(microsecond=0)
+    html = html.replace('<time id="built"></time>',
+                        f'<time id="built" datetime="{built.isoformat()}">构建于 {built:%Y.%m.%d %H:%M:%S}</time>')
+    def source(name):
+        return (dist / name).read_text(encoding="utf8")
+    html = html.replace('<link rel="stylesheet" href="styles.css">', '<style>' + source("styles.css") + '</style>')
+    html = html.replace('<link rel="stylesheet" href="assets/site/room.css">', '')
+    html = html.replace('<head>', '<head><link rel="preload" as="script" href="assets/vendor/three.min.js">')
+    html = html.replace("</head>", "<style>" + source("assets/site/room.css") + "</style></head>")
+    scripts = ["assets/site/prints.js", "app.js", "world.js", "life.js"]
+    for name in scripts:
+        html = html.replace(f'<script defer src="{name}"></script>', '')
+    inline = "\n".join(source(name) for name in scripts[:-1])
+    inline += "\ndocument.addEventListener('DOMContentLoaded',()=>{\n" + source("life.js") + "\n});"
+    if "</script" in inline.lower():
+        raise SystemExit("Unsafe inline script terminator")
+    html = html.replace("</body>", "<script>" + inline + "</script></body>")
+    (dist / "index.html").write_text(html, encoding="utf8")
     (dist / ".nojekyll").touch()
     print(f"Built dist/ ({len(release)} files)")
 
