@@ -153,6 +153,19 @@
   const book=$('#songbook'), search=$('#songSearch'), rows=$('#songRows');
   function syncSongs(){
     const current=catalog.get(nextSong);
+    const disc=$('.songFoot i');
+    const artwork=window.albumCovers?.get(nextSong);
+    if(disc.dataset.song!==String(nextSong)){
+      disc.dataset.song=nextSong;
+      disc.replaceChildren();
+      if(artwork){
+        const image=new Image();
+        image.alt='';
+        image.onerror=()=>image.remove();
+        image.src=artwork;
+        disc.append(image);
+      }
+    }
     $('#nowTitle').textContent=current.title;
     $('#nowTitle').title=current.title+' · '+current.group;
     book.classList.toggle('spinning',requested);
@@ -177,11 +190,19 @@
       }
       const row=document.createElement('button');
       row.dataset.song=id;
-      row.innerHTML='<small></small><span></span><em></em><time></time>';
-      row.children[0].textContent=String(playlist.indexOf(id)+1).padStart(2,'0');
-      row.children[1].textContent=title;
-      row.children[2].textContent=credit;
-      row.children[3].textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+      row.innerHTML='<i class="albumThumb" aria-hidden="true"></i><span></span><em></em><time></time>';
+      const [thumb,caption,artist,duration]=row.children;
+      const src=window.albumCovers?.get(id);
+      if(src){
+        const cover=new Image();
+        cover.alt='';
+        cover.onerror=()=>cover.remove();
+        cover.src=src;
+        thumb.append(cover);
+      }
+      caption.textContent=title;
+      artist.textContent=credit;
+      duration.textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
       row.onclick=()=>id===nextSong?toggle():play(id);
       rows.append(row);
       count++;

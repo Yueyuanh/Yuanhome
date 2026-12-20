@@ -780,7 +780,6 @@
     labelMat=paint(0xffffff);
     const label=put(record,new T.CircleGeometry(.475,80),labelMat,0,.014,0);
     label.rotation.x=-PI/2;
-    cyl(record,brass,.047,.098,0,.049,0);
     cyl(deck,coal,.221,.165,1.472,.633,-1.018);
     cyl(deck,brass,.152,.19,1.472,.777,-1.018);
     arm=group(deck,1.472,.882,-1.018);
@@ -2059,7 +2058,7 @@
       updateCover();
       if(changing>0 || Math.abs(Number(playing)-spinning)>.001)renderer.shadowMap.needsUpdate=true;
       spinning+=(Number(playing)-spinning)*(reduce.matches?1:follow);
-      if(!reduce.matches&&grab?.type!=='record')record.rotation.y-=spinning*dt*3.49;
+      if(!reduce.matches&&grab?.type!=='record')record.rotation.y-=spinning*dt*TAU/6; // One visual revolution every six seconds.
       const progress=music.audio.currentTime/(music.audio.duration||1);
       arm.rotation.y=-.02-spinning*(.36+progress*.31);
       arm.rotation.x=-.025*spinning-.09*Math.sin(spinning*PI);
