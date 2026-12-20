@@ -157,12 +157,14 @@
     notify();
   }
   const book=$('#songbook'), search=$('#songSearch'), rows=$('#songRows');
+  let songError='';
   function syncSongs(){
     const current=catalog.get(nextSong);
     const disc=$('.songFoot i');
-    const artwork=window.albumCovers?.get(nextSong);
-    if(disc.dataset.song!==String(nextSong)){
-      disc.dataset.song=nextSong;
+    const artwork=(live||pending)&&window.albumCovers?.get(nextSong);
+    const shown=live||pending?String(nextSong):'';
+    if(disc.dataset.song!==shown){
+      disc.dataset.song=shown;
       disc.replaceChildren();
       if(artwork){
         const image=new Image();
@@ -172,13 +174,15 @@
         disc.append(image);
       }
     }
-    $('#nowTitle').textContent=current.title;
-    $('#nowTitle').title=current.title+' · '+current.group;
-    book.classList.toggle('spinning',requested);
+    $('#nowTitle').textContent=shown?current.title:'选择一首歌';
+    $('#nowTitle').title=shown?current.title+' · '+current.group:'';
+    $('#songStatus').textContent=songError||(pending?'正在加载…':live?(requested?'正在播放':'已暂停'):'');
+    book.classList.toggle('spinning',!!live&&requested&&!pending);
     $('#songsPlay').ariaLabel=requested?'暂停':'播放';
     $('#songsPlay use').setAttribute('href',requested?'#pause':'#play');
     for(const row of rows.querySelectorAll('button')){
-      row.setAttribute('aria-current',String(Number(row.dataset.song)===nextSong));
+      row.setAttribute('aria-current',String(!!live&&!pending&&Number(row.dataset.song)===song));
+      row.classList.toggle('waiting',!!pending&&Number(row.dataset.song)===pending.name);
     }
   }
   const films={13:'天气之子',35:'泰坦尼克号',20:'夏洛特烦恼',21:'钢铁侠',23:'复仇者联盟'};
@@ -209,7 +213,18 @@
       caption.textContent=title;
       artist.textContent=credit;
       duration.textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
-      row.onclick=()=>id===nextSong?toggle():play(id);
+      row.onclick=()=>{
+        if(pending?.name===id)return;
+        if(live?.name===id&&!live.audio.error){
+          if(requested&&!pending&&!live.audio.paused){
+            if(mixer&&mixer.state!=='running')mixer.resume().catch(()=>{});
+            songError='';
+            syncSongs();
+            return;
+          }
+          play();
+        }else play(id);
+      };
       rows.append(row);
       count++;
     }
@@ -227,11 +242,17 @@
     script.onerror=()=>{coversLoading=false};
     script.onload=()=>{
       delete $('.songFoot i').dataset.song;
-      if(book.open){
-        const top=rows.scrollTop;
-        listSongs();
-        rows.scrollTop=top;
-      }else syncSongs();
+      // Keep the pressed button alive if artwork finishes during a tap.
+      for(const row of rows.querySelectorAll('button')){
+        const src=window.albumCovers.get(Number(row.dataset.song));
+        if(!src)continue;
+        const image=new Image();
+        image.alt='';
+        image.onerror=()=>image.remove();
+        image.src=src;
+        row.querySelector('.albumThumb').replaceChildren(image);
+      }
+      syncSongs();
       window.dispatchEvent(new Event('coversready'));
     };
     document.head.append(script);
@@ -242,6 +263,7 @@
     search.value='';
     listSongs();
     book.showModal();
+    rows.scrollTop=0;
   }
   function playFilm(index){
     const film=['你的名字','情书','花束般的恋爱'][index];
@@ -262,24 +284,30 @@
   $('#songsPrev').onclick=()=>skip(-1);
   $('#songsNext').onclick=()=>skip(1);
   $('#songsPlay').onclick=()=>toggle();
+  let nativePlayback=false;
   function newChannel(name){
     const audio=new Audio();
     audio.volume=0;
     audio.preload='auto';
     const c={name,audio,level:0,fade:null,node:null};
     // file:// media cannot reliably be routed through a Web Audio source.
-    if(location.protocol!=='file:' && window.AudioContext){
+    if(!nativePlayback&&location.protocol!=='file:' && window.AudioContext){
+      try{
       if(!mixer){
         mixer=new AudioContext();
         output=mixer.createGain();
         output.gain.value=master;
         output.connect(mixer.destination);
       }
-      if(mixer.state==='suspended')mixer.resume().catch(()=>{});
+
       c.node=mixer.createGain();
       c.node.gain.value=0;
       mixer.createMediaElementSource(audio).connect(c.node).connect(output);
       audio.volume=1;
+      }catch{
+        nativePlayback=true;
+        c.node=null;
+      }
     }
     for(const event of ['loadedmetadata','timeupdate','durationchange','seeked']){
       audio.addEventListener(event,()=>{
@@ -332,15 +360,29 @@
   }
   async function play(name,ms=1550){
     cancelLoad();
-    const c=!name && live?.name===song ? live : newChannel(name||song);
+    songError='';
+    const c=!name && live?.name===song&&!live.audio.error ? live : newChannel(name||song);
     pending=c;
     nextSong=c.name;
     requested=true;
-    if(mixer?.state==='suspended')mixer.resume().catch(()=>{});
+
     if(c===live && c.fade)fade(c,1,360);
     musicState();
     try{
-      await c.audio.play();
+      // Both starts must happen in the original tap, before any await.
+      const resume=c.node&&mixer.state!=='running'?mixer.resume():null;
+      const playing=c.audio.play();
+      playing?.catch(()=>{});
+      if(resume){
+        await Promise.race([resume.catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1200))]);
+        if(pending!==c){playing?.catch(()=>{});return;}
+        if(mixer.state!=='running'){
+          playing?.catch(()=>{});
+          nativePlayback=true;
+          return play(c.name,ms);
+        }
+      }
+      await playing;
       if(pending!==c || !requested)return;
       pending=null;
       const previous=live;
@@ -356,6 +398,7 @@
       if(pending!==c)return;
       pending=null;
       if(c!==live)discard(c);
+      songError='播放失败，请点歌曲重试';
       requested=!!live && !live.audio.paused;
       nextSong=song;
       musicState();
@@ -363,6 +406,7 @@
     }
   }
   function pause(){
+    songError='';
     cancelLoad();requested=false;nextSong=song;
     for(const c of channels)fade(c,0,320,()=>c===live?c.audio.pause():discard(c));
     musicState();
@@ -386,7 +430,7 @@
   $('#volume').oninput=e=>{
     master=e.target.value/100;
     $('#volumeLevel').textContent=e.target.value+'%';
-    if(output)output.gain.setTargetAtTime(master,mixer.currentTime,.026);
+    if(output&&mixer.state!=='closed')output.gain.setTargetAtTime(master,mixer.currentTime,.026);
     for(const c of channels)if(!c.node)c.audio.volume=master*c.level;
   };
   document.addEventListener('pointerdown',e => { if(!e.target.closest('#music')) showPlayer(false); });

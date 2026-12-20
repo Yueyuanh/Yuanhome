@@ -500,7 +500,10 @@ body:not(.has-room) #mainLight, [data-scene=home] #mainLight { display:none }
 #songRows button span{overflow-wrap:anywhere}
 .songFoot{padding:14px 20px;background:#293d38;color:#fff9e8;gap:5px}
 .songFoot i{overflow:hidden;flex:none;width:42px;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#20211e 5%,#d09556 7% 29%,transparent 31%),conic-gradient(#131511,#454941,#131511,#454941,#131511);box-shadow:0 1px 4px #091c1d80}
-.songFoot span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0 8px;font-size:14px}
+.nowSong{flex:1;min-width:0;margin:0 7px;font-size:14px}
+#nowTitle{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#songStatus{display:block;color:#eed7a6;font-size:12px}
+#songRows button.waiting{background:#e6dbc6}
 .songFoot button{width:38px;height:38px;border-radius:50%}
 #songsPlay{background:#f8e5b9;color:#283b35}
 .songFoot button:hover{color:#d08f54}
@@ -615,7 +618,7 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
   <header>
     <a class="brand" href="#home" aria-label="Yuanhome 首页" aria-describedby="built">
       <img src="assets/site/house.svg" alt="" width="44" height="44">Yuanhome
-      <time id="built" datetime="2026-12-21T02:17:13+08:00">构建于 2026.12.21 02:17:13</time>
+      <time id="built" datetime="2026-12-21T02:22:13+08:00">构建于 2026.12.21 02:22:13</time>
     </a>
     <nav aria-label="主导航">
       <a href="#home" aria-current="page">首页<small>Home</small></a>
@@ -731,7 +734,7 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
     <input id="songSearch" type="search" placeholder="搜索歌名、歌手或电影" aria-label="搜索歌单">
     <div id="songRows"></div>
     <div class="songFoot">
-      <i aria-hidden="true"></i><span id="nowTitle" aria-live="polite"></span>
+      <i aria-hidden="true"></i><div class="nowSong" aria-live="polite"><span id="nowTitle"></span><small id="songStatus"></small></div>
       <button id="songsPrev" aria-label="上一曲"><svg class="reverse"><use href="#skip"/></svg></button>
       <button id="songsPlay" aria-label="播放"><svg><use href="#play"/></svg></button>
       <button id="songsNext" aria-label="下一曲"><svg><use href="#skip"/></svg></button>
@@ -766,7 +769,7 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
         <input id="noteName" maxlength="40" placeholder="你的署名（选填）" aria-label="你的署名">
         <input id="noteReply" type="email" maxlength="254" placeholder="回信邮箱（选填，需署名）" aria-label="回信邮箱">
       </fieldset>
-      <p class="notePrivacy">留言只通过邮件发给站长，不公开展示。邮件会附上原动态、来源 IP 和大致地区。</p>
+      <p class="notePrivacy">仅站长可见</p>
       <div class="noteActions"><span id="noteStatus" role="status"></span>
         <button id="sendNote" type="submit">发送留言</button>
       </div>
@@ -975,12 +978,14 @@ window.musicCatalog = [
     notify();
   }
   const book=$('#songbook'), search=$('#songSearch'), rows=$('#songRows');
+  let songError='';
   function syncSongs(){
     const current=catalog.get(nextSong);
     const disc=$('.songFoot i');
-    const artwork=window.albumCovers?.get(nextSong);
-    if(disc.dataset.song!==String(nextSong)){
-      disc.dataset.song=nextSong;
+    const artwork=(live||pending)&&window.albumCovers?.get(nextSong);
+    const shown=live||pending?String(nextSong):'';
+    if(disc.dataset.song!==shown){
+      disc.dataset.song=shown;
       disc.replaceChildren();
       if(artwork){
         const image=new Image();
@@ -990,13 +995,15 @@ window.musicCatalog = [
         disc.append(image);
       }
     }
-    $('#nowTitle').textContent=current.title;
-    $('#nowTitle').title=current.title+' · '+current.group;
-    book.classList.toggle('spinning',requested);
+    $('#nowTitle').textContent=shown?current.title:'选择一首歌';
+    $('#nowTitle').title=shown?current.title+' · '+current.group:'';
+    $('#songStatus').textContent=songError||(pending?'正在加载…':live?(requested?'正在播放':'已暂停'):'');
+    book.classList.toggle('spinning',!!live&&requested&&!pending);
     $('#songsPlay').ariaLabel=requested?'暂停':'播放';
     $('#songsPlay use').setAttribute('href',requested?'#pause':'#play');
     for(const row of rows.querySelectorAll('button')){
-      row.setAttribute('aria-current',String(Number(row.dataset.song)===nextSong));
+      row.setAttribute('aria-current',String(!!live&&!pending&&Number(row.dataset.song)===song));
+      row.classList.toggle('waiting',!!pending&&Number(row.dataset.song)===pending.name);
     }
   }
   const films={13:'天气之子',35:'泰坦尼克号',20:'夏洛特烦恼',21:'钢铁侠',23:'复仇者联盟'};
@@ -1027,7 +1034,18 @@ window.musicCatalog = [
       caption.textContent=title;
       artist.textContent=credit;
       duration.textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
-      row.onclick=()=>id===nextSong?toggle():play(id);
+      row.onclick=()=>{
+        if(pending?.name===id)return;
+        if(live?.name===id&&!live.audio.error){
+          if(requested&&!pending&&!live.audio.paused){
+            if(mixer&&mixer.state!=='running')mixer.resume().catch(()=>{});
+            songError='';
+            syncSongs();
+            return;
+          }
+          play();
+        }else play(id);
+      };
       rows.append(row);
       count++;
     }
@@ -1045,11 +1063,17 @@ window.musicCatalog = [
     script.onerror=()=>{coversLoading=false};
     script.onload=()=>{
       delete $('.songFoot i').dataset.song;
-      if(book.open){
-        const top=rows.scrollTop;
-        listSongs();
-        rows.scrollTop=top;
-      }else syncSongs();
+      // Keep the pressed button alive if artwork finishes during a tap.
+      for(const row of rows.querySelectorAll('button')){
+        const src=window.albumCovers.get(Number(row.dataset.song));
+        if(!src)continue;
+        const image=new Image();
+        image.alt='';
+        image.onerror=()=>image.remove();
+        image.src=src;
+        row.querySelector('.albumThumb').replaceChildren(image);
+      }
+      syncSongs();
       window.dispatchEvent(new Event('coversready'));
     };
     document.head.append(script);
@@ -1060,6 +1084,7 @@ window.musicCatalog = [
     search.value='';
     listSongs();
     book.showModal();
+    rows.scrollTop=0;
   }
   function playFilm(index){
     const film=['你的名字','情书','花束般的恋爱'][index];
@@ -1080,24 +1105,30 @@ window.musicCatalog = [
   $('#songsPrev').onclick=()=>skip(-1);
   $('#songsNext').onclick=()=>skip(1);
   $('#songsPlay').onclick=()=>toggle();
+  let nativePlayback=false;
   function newChannel(name){
     const audio=new Audio();
     audio.volume=0;
     audio.preload='auto';
     const c={name,audio,level:0,fade:null,node:null};
     // file:// media cannot reliably be routed through a Web Audio source.
-    if(location.protocol!=='file:' && window.AudioContext){
+    if(!nativePlayback&&location.protocol!=='file:' && window.AudioContext){
+      try{
       if(!mixer){
         mixer=new AudioContext();
         output=mixer.createGain();
         output.gain.value=master;
         output.connect(mixer.destination);
       }
-      if(mixer.state==='suspended')mixer.resume().catch(()=>{});
+
       c.node=mixer.createGain();
       c.node.gain.value=0;
       mixer.createMediaElementSource(audio).connect(c.node).connect(output);
       audio.volume=1;
+      }catch{
+        nativePlayback=true;
+        c.node=null;
+      }
     }
     for(const event of ['loadedmetadata','timeupdate','durationchange','seeked']){
       audio.addEventListener(event,()=>{
@@ -1150,15 +1181,29 @@ window.musicCatalog = [
   }
   async function play(name,ms=1550){
     cancelLoad();
-    const c=!name && live?.name===song ? live : newChannel(name||song);
+    songError='';
+    const c=!name && live?.name===song&&!live.audio.error ? live : newChannel(name||song);
     pending=c;
     nextSong=c.name;
     requested=true;
-    if(mixer?.state==='suspended')mixer.resume().catch(()=>{});
+
     if(c===live && c.fade)fade(c,1,360);
     musicState();
     try{
-      await c.audio.play();
+      // Both starts must happen in the original tap, before any await.
+      const resume=c.node&&mixer.state!=='running'?mixer.resume():null;
+      const playing=c.audio.play();
+      playing?.catch(()=>{});
+      if(resume){
+        await Promise.race([resume.catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1200))]);
+        if(pending!==c){playing?.catch(()=>{});return;}
+        if(mixer.state!=='running'){
+          playing?.catch(()=>{});
+          nativePlayback=true;
+          return play(c.name,ms);
+        }
+      }
+      await playing;
       if(pending!==c || !requested)return;
       pending=null;
       const previous=live;
@@ -1174,6 +1219,7 @@ window.musicCatalog = [
       if(pending!==c)return;
       pending=null;
       if(c!==live)discard(c);
+      songError='播放失败，请点歌曲重试';
       requested=!!live && !live.audio.paused;
       nextSong=song;
       musicState();
@@ -1181,6 +1227,7 @@ window.musicCatalog = [
     }
   }
   function pause(){
+    songError='';
     cancelLoad();requested=false;nextSong=song;
     for(const c of channels)fade(c,0,320,()=>c===live?c.audio.pause():discard(c));
     musicState();
@@ -1204,7 +1251,7 @@ window.musicCatalog = [
   $('#volume').oninput=e=>{
     master=e.target.value/100;
     $('#volumeLevel').textContent=e.target.value+'%';
-    if(output)output.gain.setTargetAtTime(master,mixer.currentTime,.026);
+    if(output&&mixer.state!=='closed')output.gain.setTargetAtTime(master,mixer.currentTime,.026);
     for(const c of channels)if(!c.node)c.audio.volume=master*c.level;
   };
   document.addEventListener('pointerdown',e => { if(!e.target.closest('#music')) showPlayer(false); });
