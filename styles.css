@@ -1,4 +1,10 @@
 /* Yuanhome · the frame */
+#sceneLoad { position:fixed; z-index:15; left:50%; bottom:calc(var(--floor) + 72px); transform:translateX(-50%); display:flex; align-items:center; gap:9px; padding:9px 16px; white-space:nowrap; border:1px solid #fff4; background:#192f40d9; color:#fff9e8; border-radius:30px; font-size:13px; pointer-events:none }
+#sceneLoad i { width:15px; height:15px; border:2px solid #fff5; border-top-color:#ffe5ae; border-radius:50%; animation:sceneSpin .9s linear infinite }
+#sceneLoad.failed i { display:none }
+#sceneLoad button { pointer-events:auto; color:#ffe5ae; text-decoration:underline }
+@keyframes sceneSpin { to { transform:rotate(360deg) } }
+@media(prefers-reduced-motion:reduce){ #sceneLoad i { animation:none } }
 :root {
   --cream: #fffaeb;
   --ink: #192f40;

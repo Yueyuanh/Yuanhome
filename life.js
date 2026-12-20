@@ -72,9 +72,10 @@
   }
   announce();
   const T=window.THREE;
-  const ctx=T && canvas.getContext('webgl2',{alpha:false,antialias:!compact});
-  if(!ctx)return;
-  const renderer=new T.WebGLRenderer({canvas,context:ctx,antialias:!compact});
+  const ctx=T && (canvas.getContext('webgl2',{alpha:false,antialias:true})||
+    canvas.getContext('webgl2',{alpha:false,antialias:false}));
+  if(!ctx){window.sceneStatus(T?'当前浏览器无法显示三维场景':'场景资源加载失败');return;}
+  const renderer=new T.WebGLRenderer({canvas,context:ctx,antialias:true});
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;
@@ -167,6 +168,29 @@
   });
   function ao(g,w,h,x,z,y=.008,amount=.7){
     return plane(g,basic(0xffffff,{map:pool,transparent:true,opacity:amount,depthWrite:false}),w,h,x,y,z,true);
+  }
+  // Decorations are independent of camera, geometry and input.
+  const decorationImages={desk:[],posters:[]};
+  const decorations={desk:['desk-photos','deskPhotos'],posters:['posters','filmPosters']};
+  const loadingDecorations=new Set();
+  function loadDecoration(key){
+    if(loadingDecorations.has(key))return;
+    loadingDecorations.add(key);
+    const [file,global]=decorations[key],script=document.createElement('script');
+    script.src='assets/site/'+file+'.js';
+    script.onerror=()=>loadingDecorations.delete(key);
+    script.onload=()=>decorationImages[key].forEach((image,i)=>{
+      if(window[global]?.[i])image.src=window[global][i];
+    });
+    document.head.append(script);
+  }
+  function loadRoomDetails(){
+    const route=document.body.dataset.scene;
+    if(route==='home')return;
+    if(route==='hobbies'||route==='work')loadDecoration('posters');
+    loadDecoration('desk');
+    loadDecoration('posters');
+    music.loadCovers();
   }
   const views={};
   const ready=Promise.all(Object.entries(window.printViews).map(async ([name,uri])=>{
@@ -379,12 +403,68 @@
   let framed,leaf,verso,wallTurn=null,wallIndex=-1,focused=false; // -1 is the calendar cover, 0 is the newest post.
   const drawWall=(c,index)=>index<0?drawCalendar(c):moments.drawFrame(c,moments.sheets[index]);
   const framePrintMap=()=>texture(1000,1154,c=>drawWall(c,wallIndex));
+  // Only animate while the calendar is visible. Sleep between gusts.
+  let cornerBack,cornerNote,windTimer=0,windStart=0;
+  function calendarBreeze(now){
+    const available=view==='works'&&!travel&&!glide&&!area&&!focused&&!photoFocus&&
+      wallIndex===-1&&moments.sheets.length&&!reduce.matches&&!document.hidden;
+    if(!available){
+      clearTimeout(windTimer);
+      windTimer=windStart=0;
+      if(cornerBack.visible)bendCorner(0);
+      return false;
+    }
+    if(!windStart){
+      if(!windTimer)scheduleWind(1800);
+      return false;
+    }
+    const t=(now-windStart)/1000;
+    if(t>=3.6){
+      bendCorner(0);
+      windStart=0;
+      scheduleWind(8500+Math.random()*5500);
+      return false;
+    }
+    const lift=ease(t/.95)*ease((3.6-t)/1.15);
+    bendCorner(lift*(.975+.025*Math.sin(6*t)));
+    return true;
+  }
+  function scheduleWind(delay){
+    windTimer=setTimeout(()=>{windTimer=0;windStart=performance.now();wake()},delay);
+  }
+  function bendCorner(lift){
+    // Bend along a diagonal cylinder, then extend the free edge tangentially.
+    const geo=framed.geometry,{position:pos,uv}=geo.attributes;
+    const k=Math.SQRT1_2,angle=lift*2.83, radius=.095;
+    for(let i=0;i<pos.count;i++){
+      const x=(uv.getX(i)-.5)*1.82,y=(uv.getY(i)-.5)*2.1;
+      const d=Math.max(0,(x-y-1.96+1.15*lift)*k);
+      const a=Math.min(angle,d/radius),tail=d-radius*a;
+      const shift=(d-radius*Math.sin(a)-tail*Math.cos(a))*k;
+      pos.setXYZ(i,x-shift,y+shift,radius*(1-Math.cos(a))+tail*Math.sin(a));
+    }
+    pos.needsUpdate=true;
+    geo.computeVertexNormals();
+    cornerBack.visible=cornerNote.visible=lift>0;
+  }
   function hangFrame(){
     const g=group(room,5.37,1.60,-3.135);
     g.userData.hit='frame';
     box(g,dark,2.05,2.34,.16,0,0,0);
     box(g,brass,1.88,2.16,.03,0,0,.09);
-    framed=plane(g,wood(framePrintMap()),1.82,2.1,0,0,.124);
+    const paper=new T.PlaneGeometry(1.82,2.1,40,46);
+    framed=put(g,paper,wood(framePrintMap()),0,0,.124);
+    cornerBack=put(g,paper,paint(0xffebbd,{side:T.BackSide}),0,0,.124);
+    const note=texture(520,480,c=>{
+      const wash=c.createLinearGradient(0,0,440,450);
+      wash.addColorStop(0,'#b79360');wash.addColorStop(1,'#ffe5aa');
+      c.fillStyle=wash;c.fillRect(0,0,520,480);
+      c.fillStyle='#773e25';c.font='bold 108px "Microsoft YaHei", sans-serif';
+      c.textAlign='right';c.fillText('动态 ↗',499,433,360);
+    });
+    cornerNote=plane(g,basic(0xffffff,{map:note}),1.04,.96,.39,-.57,.116);
+    framed.castShadow=cornerBack.castShadow=false;
+    cornerNote.visible=cornerBack.visible=false;
     for(let i=0;i<12;i++){
       ring(g,brass,.074,.009,(.091+i*.818/11-.5)*1.82,1.051,.11).rotation.set(0,PI/2,0);
     }
@@ -1007,7 +1087,7 @@
     if(windowSeason!==current)windowView(windowSeason=current);
     const key=document.body.dataset.season;
     if(painted){
-      upgradePrint(key);
+      if(document.body.dataset.scene==='home'||reading)upgradePrint(key);
       if(reading)upgradePrint(entries[page].view);
     }
     if(key===artKey)return;
@@ -1285,7 +1365,7 @@
         renderer.shadowMap.needsUpdate=true;
         wake();
       };
-      image.src=window.deskPhotos[number-1];
+      decorationImages.desk[number-1]=image;
     }
   }
 
@@ -1403,7 +1483,7 @@
         plane(g,paper,1.5,1.5*h/w,0,0,.08);
         wake();
       };
-      if(window.filmPosters?.[i])posterImage.src=window.filmPosters[i];
+      decorationImages.posters[i]=posterImage;
       prints.push(g);
     }
     const fill=new T.PointLight(0xffedd5,17,9.6);
@@ -1701,8 +1781,10 @@
   }
   function setResolution(){
     // Use native density for the print and a smaller buffer during camera travel.
-    const detail=(view==='home'&&!travel)||photoFocus?.t===1;
-    const pixels=detail?(compact?3100000:7000000):(compact?1450000:2800000);
+    const steady=!travel&&!glide&&!grab;
+    const detail=steady&&(compact||view==='home'||photoFocus?.t===1);
+    const mobileBudget=view==='home'?3100000:2400000;
+    const pixels=detail?(compact?mobileBudget:7000000):(compact?1450000:2800000);
     const ratio=Math.min(detail?3:2,Math.max(devicePixelRatio,1.2),Math.sqrt(pixels/(width*height)));
     if(canvas.width!==Math.floor(width*ratio)||canvas.height!==Math.floor(height*ratio)){
       renderer.setDrawingBufferSize(width,height,ratio);
@@ -2035,6 +2117,7 @@
     if((travel&&(view==='about'||view==='contact'))||turn||grab)renderer.shadowMap.needsUpdate=true;
     advanceRoute(cameraDt);
     const studioMotion=moveStudio(cameraDt,now);
+    const breeze=calendarBreeze(now);
     const pouring=watering.update(now),steaming=steam.update(now);
     const goal=Number(mainOn);
     brightness+=clamp(goal-brightness,-cameraDt*1.7,cameraDt*1.7);
@@ -2066,8 +2149,13 @@
       sleeve.position.y=travel?0:.28*Math.sin(changing*PI);
     }
     renderer.render(scene,lens);
+    if(!document.body.classList.contains('has-room')){
+      document.body.classList.add('has-room','three-ready');
+      window.sceneStatus();
+      if(!painted)requestAnimationFrame(()=>requestAnimationFrame(afterPaint));
+    }
     const roomMoving=view==='works'&&(changing>0||Math.abs(spinning-Number(playing))>.001||(playing&&!reduce.matches));
-    if(visiting||brightness!==goal||studioMotion||pouring||steaming||travel||wallTurn?.to!=null||turn?.target!=null||seasonFade<1||roomMoving||
+    if(breeze||visiting||brightness!==goal||studioMotion||pouring||steaming||travel||wallTurn?.to!=null||turn?.target!=null||seasonFade<1||roomMoving||
       (accents.visible&&!reduce.matches)||
       Math.abs(targetX-lookX)+Math.abs(targetY-lookY)>.001)wake();
   }
@@ -2082,6 +2170,7 @@
       repaint(framed,wallIndex);
     }
     const route=document.body.dataset.scene;
+    loadRoomDetails();
     if(photoFocus&&route!=='works')photoFocus.closing=true;
     chooseArea(route);
     const id=focused?'frame':zones.includes(route)?'works':route;
@@ -2174,7 +2263,7 @@
       originals.onload=()=>upgradePrint(artKey);
       document.head.append(originals);
     }else{
-      upgradePrint(artKey);
+      if(view==='home')upgradePrint(artKey);
       if(reading)upgradePrint(entries[page].view);
     }
     if(!hasFeed)return;
@@ -2203,7 +2292,22 @@
       }else document.head.append(script);
     });
   }
-  ready.then(()=>{
+  // Reuse the decoded home image for the first texture. Bound the wait on slow links.
+  async function firstPrint(){
+    await ready;
+    if(document.body.dataset.scene!=='home'||offline)return;
+    const key=document.body.dataset.season;
+    const image=await Promise.race([
+      window.originalPrint(key).catch(()=>null),
+      new Promise(resolve=>setTimeout(()=>resolve(null),1300))
+    ]);
+    if(image){
+      views[key]=image;
+      requested.add(key);
+    }
+  }
+  firstPrint().then(()=>{
+    window.addEventListener('coversready',()=>{previousSong=-1;updateCover();wake()});
     $('#journalJump').onclick=()=>jumpTo(firstMoment);
     announce();
     table(room);buildWindow();plant();
@@ -2245,13 +2349,18 @@
     document.addEventListener('visibilitychange',()=>{if(!document.hidden){clockLight();setSeason();wake()}});
     reduce.addEventListener('change',wake);
     music.bus.addEventListener('change',wake);
-    canvas.addEventListener('webglcontextlost',()=>document.body.classList.remove('has-room','three-ready','travelling'));
-    canvas.addEventListener('webglcontextrestored',()=>{document.body.classList.add('has-room','three-ready');resize();});
+    canvas.addEventListener('webglcontextlost',()=>{
+      document.body.classList.remove('has-room','three-ready','travelling');
+      window.sceneStatus('场景中断，正在恢复…');
+    });
+    canvas.addEventListener('webglcontextrestored',resize);
     resize();
     // Paint the first WebGL frame before hiding the HTML fallback.
     cancelAnimationFrame(frameId);
     draw(performance.now());
-    document.body.classList.add('has-room','three-ready');
-    requestAnimationFrame(()=>requestAnimationFrame(afterPaint));
+  }).catch(error=>{
+    console.error('Scene initialization failed',error);
+    canvas.hidden=true;
+    window.sceneStatus('场景加载失败');
   });
 })();

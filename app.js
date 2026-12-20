@@ -117,9 +117,10 @@
   const originals=new Map();
   window.originalPrint=key=>{
     if(!originals.has(key)){
-      const img=new Image();
+      const img=window.firstLake?.key===key?window.firstLake.image:new Image();
+      window.firstLake=null;
       img.fetchPriority='high';
-      img.src=window.lakeViews?.[key]||'assets/site/'+key+'.webp';
+      if(!img.src)img.src=window.lakeViews?.[key]||'assets/site/'+key+'.webp';
       originals.set(key,img.decode().then(()=>img).catch(error=>{originals.delete(key);throw error}));
     }
     return originals.get(key);
@@ -132,7 +133,12 @@
   }
   markSeason(season);
   $('#home .art').src = window.printViews[season];
-  sharpen(season,$('#home .art'));
+  if(!location.hash||location.hash==='#home')sharpen(season,$('#home .art'));
+  else window.addEventListener('hashchange',function loadHome(){
+    if(scene!==0)return;
+    window.removeEventListener('hashchange',loadHome);
+    sharpen(season,$('#home .art:last-of-type'));
+  });
   let live, requested=false, nextSong=song, pending=null, mixer, output, ticker;
   const notify=()=>bus.dispatchEvent(new Event('change'));
   function showPlayer(open) {
@@ -212,7 +218,26 @@
     rows.scrollTop=0;
     syncSongs();
   }
+  let coversLoading=false;
+  function loadCovers(){
+    if(coversLoading||window.albumCovers)return;
+    coversLoading=true;
+    const script=document.createElement('script');
+    script.src='assets/audio/covers.js';
+    script.onerror=()=>{coversLoading=false};
+    script.onload=()=>{
+      delete $('.songFoot i').dataset.song;
+      if(book.open){
+        const top=rows.scrollTop;
+        listSongs();
+        rows.scrollTop=top;
+      }else syncSongs();
+      window.dispatchEvent(new Event('coversready'));
+    };
+    document.head.append(script);
+  }
   function openSongs(){
+    loadCovers();
     showPlayer(false);
     search.value='';
     listSongs();
@@ -607,7 +632,7 @@
   const idle={paused:true,currentTime:0,duration:0};
   const room = window.listening = {
     get audio(){return live?.audio || idle;}, paperSound, lightSound, get playing(){return requested;}, bus, toggle, skip, get index(){ return playlist.indexOf(song); },
-    openSongs,playFilm, get fileId(){return song;},
+    openSongs,playFilm,loadCovers, get fileId(){return song;},
     get season(){ return season; },
     get title(){ return catalog.get(song).title; },
     seek(amount) {
