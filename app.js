@@ -287,8 +287,13 @@
     showPlayer(false);
     search.value='';
     listSongs();
+    pressInBook=false;
     book.showModal();
-    rows.scrollTop=0;
+    const current=rows.querySelector('.waiting, [aria-current="true"]');
+    if(current){
+      const item=current.getBoundingClientRect(), list=rows.getBoundingClientRect();
+      rows.scrollTop+=item.top-list.top+(item.height-rows.clientHeight)/2;
+    }
   }
   function playFilm(index){
     const film=['你的名字','情书','花束般的恋爱'][index];
@@ -298,6 +303,18 @@
     play(id);
     toast('♫  '+catalog.get(id).title);
   }
+  // The speaker opens on pointerup. A mobile browser may then target the
+  // synthesized click at a newly visible row under that same finger.
+  let pressInBook=false;
+  book.addEventListener('pointerdown',()=>{pressInBook=true;},true);
+  book.addEventListener('pointercancel',()=>{pressInBook=false;},true);
+  book.addEventListener('click',e=>{
+    if(e.detail>0 && !pressInBook){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    pressInBook=false;
+  },true);
   search.oninput=listSongs;
   book.onkeydown=e=>e.stopPropagation();
   book.onclick=e=>{

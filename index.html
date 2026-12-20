@@ -629,7 +629,7 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
   <header>
     <a class="brand" href="#home" aria-label="Yuanhome 首页" aria-describedby="built">
       <img src="assets/site/house.svg" alt="" width="44" height="44">Yuanhome
-      <time id="built" datetime="2026-12-21T02:30:21+08:00">构建于 2026.12.21 02:30:21</time>
+      <time id="built" datetime="2026-12-21T02:39:55+08:00">构建于 2026.12.21 02:39:55</time>
     </a>
     <nav aria-label="主导航">
       <a href="#home" aria-current="page">首页<small>Home</small></a>
@@ -690,7 +690,7 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
     </section>
 
     <section id="contact" aria-label="写信" inert>
-      <form id="letter" method="post" data-endpoint="https://yuanhome-letter.yueyuanhaoo.workers.dev/api/letter" aria-labelledby="letterHeading" autocomplete="off">
+      <form id="letter" method="post" data-endpoint="https://letters.robotics2202.xyz/api/letter" aria-labelledby="letterHeading" autocomplete="off">
         <div class="letterhead">
           <h2 id="letterHeading">Dear Yuanhao,</h2>
           <div class="postage" aria-hidden="true">
@@ -1123,8 +1123,13 @@ window.musicCatalog = [
     showPlayer(false);
     search.value='';
     listSongs();
+    pressInBook=false;
     book.showModal();
-    rows.scrollTop=0;
+    const current=rows.querySelector('.waiting, [aria-current="true"]');
+    if(current){
+      const item=current.getBoundingClientRect(), list=rows.getBoundingClientRect();
+      rows.scrollTop+=item.top-list.top+(item.height-rows.clientHeight)/2;
+    }
   }
   function playFilm(index){
     const film=['你的名字','情书','花束般的恋爱'][index];
@@ -1134,6 +1139,18 @@ window.musicCatalog = [
     play(id);
     toast('♫  '+catalog.get(id).title);
   }
+  // The speaker opens on pointerup. A mobile browser may then target the
+  // synthesized click at a newly visible row under that same finger.
+  let pressInBook=false;
+  book.addEventListener('pointerdown',()=>{pressInBook=true;},true);
+  book.addEventListener('pointercancel',()=>{pressInBook=false;},true);
+  book.addEventListener('click',e=>{
+    if(e.detail>0 && !pressInBook){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    pressInBook=false;
+  },true);
   search.oninput=listSongs;
   book.onkeydown=e=>e.stopPropagation();
   book.onclick=e=>{
@@ -2327,9 +2344,17 @@ document.addEventListener('DOMContentLoaded',()=>{
   const noteBody=$('#noteBody'),noteName=$('#noteName'),noteReply=$('#noteReply'),noteStatus=$('#noteStatus');
   const drafts=new Map();
   let activePost=null;
+  const draftKey=time=>'yuanhome:moment-note:'+time;
   function saveDraft(){
-    if(activePost)drafts.set(activePost.time,noteBody.value);
+    if(!activePost)return;
+    const key=draftKey(activePost.time);
+    drafts.set(key,noteBody.value);
+    try{
+      if(noteBody.value)sessionStorage.setItem(key,noteBody.value);
+      else sessionStorage.removeItem(key);
+    }catch{/* Storage may be unavailable in private browsing. */}
   }
+  noteBody.oninput=saveDraft;
   function showPost(){
     saveDraft();
     const sheet=moments.sheets[Number(targetPost.value)];
@@ -2339,7 +2364,11 @@ document.addEventListener('DOMContentLoaded',()=>{
     const media=[photos&&photos+' 张图片',videos&&videos+' 段视频'].filter(Boolean).join(' · ');
     $('#noteDate').textContent=sheet.day+'　'+sheet.clock;
     $('#noteExcerpt').textContent=[activePost.text,media].filter(Boolean).join(' · ');
-    noteBody.value=drafts.get(activePost.time)||'';
+    const key=draftKey(activePost.time);
+    noteBody.value=drafts.get(key)||'';
+    if(!drafts.has(key)){
+      try{noteBody.value=sessionStorage.getItem(key)||''}catch{}
+    }
     noteStatus.textContent='';
   }
   function openNote(){
@@ -2370,21 +2399,28 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(offline||document.documentElement.hasAttribute('data-preview')){
       noteStatus.textContent='本地预览不会寄送，请在正式网站留言';return;
     }
+    saveDraft();
+    if(navigator.onLine===false){noteStatus.textContent='网络已断开，留言尚未发送';return}
     const endpoint=new URL('moment-note',$('#letter').dataset.endpoint);
     const payload={moment:activePost.time,message,signature,mode:signature?'signed':'anonymous'};
     if(replyTo)payload.replyTo=replyTo;
     fields.disabled=send.disabled=close.disabled=true;
     noteStatus.textContent='正在寄送…';
+    const waiting=setTimeout(()=>{noteStatus.textContent='等待邮件服务确认，请勿重复发送'},4000);
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),18000);
     try{
       const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
-        credentials:'omit',redirect:'error',signal:AbortSignal.timeout(18000),body:JSON.stringify(payload)});
+        credentials:'omit',redirect:'error',signal:controller.signal,body:JSON.stringify(payload)});
       if(!response.ok){
         noteStatus.textContent=({400:'请检查留言、署名和邮箱格式',404:'动态已更新，请刷新后重试',429:'发送太频繁，请稍后再试'})[response.status]||'暂时无法寄送，留言已保留';
         return;
       }
       const result=await response.json();
       if(!result.ok)throw Error();
-      drafts.delete(activePost.time);
+      const key=draftKey(activePost.time);
+      drafts.delete(key);
+      try{sessionStorage.removeItem(key)}catch{}
       activePost=null;
       noteForm.reset();
       noteDialog.close();
@@ -2393,8 +2429,13 @@ document.addEventListener('DOMContentLoaded',()=>{
       const text=status.textContent;
       setTimeout(()=>{if(status.textContent===text)status.textContent=''},5000);
     }catch{
-      noteStatus.textContent='未确认寄送结果，留言已保留';
-    }finally{fields.disabled=send.disabled=close.disabled=false}
+      const reason=controller.signal.aborted?'等待回执超时':'未收到邮件服务回执';
+      noteStatus.textContent=reason+'，可能已寄出。草稿仍在，请勿重复发送。';
+    }finally{
+      clearTimeout(waiting);
+      clearTimeout(timeout);
+      fields.disabled=send.disabled=close.disabled=false;
+    }
   };
   const dateIndex=$('#dateIndex'), dateYear=$('#dateYear'), dateList=$('#dateList');
   function bookAnchor(){
