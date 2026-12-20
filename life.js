@@ -54,7 +54,7 @@
       lines:['写到「最近好吗」，停了很久。','','后来在信纸背面画了一扇窗，','窗外有湖，有山，还有晚霞。','','翻过来想想，','这几笔倒像是我自己的近况。']}
   ];
   const firstMoment=entries.length;
-  let page = 0;
+  let page = 0, selectedSheet=null;
   const flat=dir=>{ page=Math.max(0,Math.min(entries.length-1,page+dir)); announce(); };
   $('#pagePrev').onclick=()=>flat(-1);
   $('#pageNext').onclick=()=>flat(1);
@@ -62,7 +62,10 @@
   function announce(){
     const e=entries[page];
     if(e.moment)moments.warm(e.left||e.right);
-    $('#folio').textContent=pad(page+1)+'　/　'+pad(entries.length);
+    const folio=$('#folio');
+    folio.disabled=!moments.sheets.length;
+    folio.textContent=pad(page+1)+' / '+pad(entries.length);
+    folio.ariaLabel=folio.textContent+(e.moment&&e.left?'，双页显示':'')+'，按日期查看动态';
     $('#pagePrev').disabled=page===0;
     $('#pageNext').disabled=page===entries.length-1;
     const title=document.createElement('h2'),text=document.createElement('p'),foot=document.createElement('i');
@@ -491,13 +494,15 @@
     $('#newer').hidden=$('#older').hidden=!moments.sheets.length;
     document.body.classList.toggle('viewing-frame',focused);
     $('#frameCount').textContent=!moments.sheets.length?feedStatus:wallIndex<0?'翻页查看动态':pad(wallIndex+1)+'  /  '+pad(moments.sheets.length);
+    $('#frameCount').disabled=!moments.sheets.length;
+    $('#frameCount').ariaLabel=$('#frameCount').textContent+'，按日期查看动态';
     $('#newer').disabled=wallIndex<0;
     $('#older').disabled=wallIndex>=moments.sheets.length-1;
   }
   function focusFrame(value){
     if(focused===value)return;
     focused=value;
-    if(value&&wallIndex<0)repaint(framed,-1);
+    if(value)repaint(framed,wallIndex);
     if(value&&document.body.dataset.scene!=='works')location.hash='works';
     else resize();
   }
@@ -577,12 +582,93 @@
     }
     curlCalendar(a.t);
   }
+  const dateIndex=$('#dateIndex'), dateYear=$('#dateYear'), dateList=$('#dateList');
+  function bookAnchor(){
+    const {left,right}=entries[page];
+    return selectedSheet&&(selectedSheet===left||selectedSheet===right)?selectedSheet:left||right;
+  }
+  function gotoMoment(sheet){
+    if(turn||wallTurn||travel||grab)return;
+    dateIndex.close();
+    if(focused){
+      moments.stop();
+      wallIndex=sheet.order;
+      repaint(framed,wallIndex);
+      frameControls();
+      wake();
+    }else if(reading){
+      // Find the physical leaf in the current layout, including right-hand pages.
+      const index=entries.findIndex(e=>e.left===sheet||e.right===sheet);
+      if(index<0)return;
+      selectedSheet=sheet;
+      jumpTo(index);
+    }
+  }
+  function openDates(){
+    if(!moments.sheets.length||turn||wallTurn||travel||grab)return;
+    const current=focused?moments.sheets[wallIndex]:bookAnchor();
+    const days=new Map(), years=new Set();
+    let total=0;
+    for(const sheet of moments.sheets){
+      if(sheet.part)continue;
+      const {day}=sheet;
+      years.add(day.slice(0,4));
+      if(!days.has(day))days.set(day,[]);
+      days.get(day).push(sheet);
+      total++;
+    }
+    dateYear.replaceChildren(new Option('全部年份',''),...[...years].map(y=>new Option(y+' 年',y)));
+    $('#dateSummary').textContent=total+' 条动态 · '+days.size+' 天　选择日期或发布时间跳转';
+    function renderDates(){
+      dateList.replaceChildren();
+      let month='';
+      for(const [day,posts] of days){
+        if(!day.startsWith(dateYear.value))continue;
+        const [y,m,d]=day.split('-');
+        if(month!==day.slice(0,7)){
+          month=day.slice(0,7);
+          const h=document.createElement('h3');
+          h.textContent=y+' 年 '+Number(m)+' 月';
+          dateList.append(h);
+        }
+        const row=document.createElement('div');
+        const label=document.createElement('button');
+        label.textContent=Number(m)+' 月 '+Number(d)+' 日';
+        label.ariaLabel=day+'，'+posts.length+' 条动态';
+        label.onclick=()=>gotoMoment(posts[0]);
+        const times=document.createElement('div');
+        for(const sheet of posts){
+          const button=document.createElement('button');
+          button.textContent=sheet.clock;
+          button.ariaLabel=day+' '+sheet.clock;
+          if(sheet.index===current?.index)button.setAttribute('aria-current','true');
+          button.onclick=()=>gotoMoment(sheet);
+          times.append(button);
+        }
+        row.append(label,times);
+        dateList.append(row);
+      }
+      dateList.scrollTop=0;
+      dateList.querySelector('[aria-current]')?.scrollIntoView({block:'center'});
+    }
+    dateYear.onchange=renderDates;
+    dateIndex.showModal();
+    renderDates();
+  }
+  $('#folio').onclick=$('#frameCount').onclick=openDates;
+  $('#dateClose').onclick=()=>dateIndex.close();
+  dateIndex.onkeydown=e=>e.stopPropagation();
+  dateIndex.onclick=e=>{
+    const rect=dateIndex.getBoundingClientRect();
+    if(e.target===dateIndex&&(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom))dateIndex.close();
+  };
+  window.addEventListener('hashchange',()=>dateIndex.close());
   $('#newer').onclick=()=>startWallTurn(-1);
   $('#older').onclick=()=>startWallTurn(1);
   $('#leaveFrame').onclick=()=>focusFrame(false);
   $('nav a[href="#works"]').addEventListener('click',()=>focusFrame(false));
   document.addEventListener('keydown',e=>{
-    if(e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,textarea,video'))return;
+    if(dateIndex.open||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,textarea,video'))return;
     if((reading||(focused&&moments.sheets.length))&&!travel&&!turn&&!grab&&!wallTurn&&['Home','End'].includes(e.key)){
       e.preventDefault();e.stopPropagation();
       const lastPage=e.key==='End';
@@ -1350,18 +1436,25 @@
       const shade=ao(print,2.85,3.13,0,0,-.025);
       const image=new Image();
       image.onload=()=>{
-        const map=new T.CanvasTexture(image);
-        map.colorSpace=T.SRGBColorSpace;
-        map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+        // Print directly on the box's +Y face. A separate photograph plane
+        // competes with the paper for depth on lower-precision mobile GPUs.
         const w=1.63,h=w*image.naturalHeight/image.naturalWidth;
-        print.userData.paperHeight=h+.58;
-        paper.scale.z=h+.58;
+        const height=h+.58, scale=Math.min(image.naturalWidth/w,renderer.capabilities.maxTextureSize/Math.max(1.81,height));
+        const map=texture(Math.floor(1.81*scale),Math.floor(height*scale),c=>{
+          c.fillStyle='#f6e8ca';
+          c.fillRect(0,0,c.canvas.width,c.canvas.height);
+          c.drawImage(image,.09*scale,.117*scale,w*scale,h*scale);
+        });
+        print.userData.paperHeight=height;
+        paper.scale.z=height;
         shade.scale.y=(h+1.5)/3.13;
-        const face=plane(print,wood(map),w,h,0,.014,-.173,true);
-        print.userData.face=face.material;
-        face.material.emissiveMap=map;
-        face.material.emissive.set(0xffffff);
-        face.material.emissiveIntensity=0;
+        const face=wood(map);
+        face.emissiveMap=map;
+        face.emissive.set(0xffffff);
+        face.emissiveIntensity=0;
+        print.userData.face=face;
+        paper.material=[ivory,ivory,face,ivory,ivory,ivory];
+        paper.castShadow=false;
         renderer.shadowMap.needsUpdate=true;
         wake();
       };
@@ -1403,7 +1496,7 @@
   // Three sight lines across one continuous desktop.
   const zones=['works','hobbies','work'];
   let area=0, glide=null, daylight=1, dusk=0, manualLamp=false, lastMinute=-1;
-  let laptop,lid,phone,screen,phoneFace,isOpen=false,phoneOn=false,openingAngle=0;
+  let laptop,lid,phone,screen,phoneFace,handset,litGlass,darkGlass,isOpen=false,phoneOn=false,openingAngle=0;
   const volumes=[],bots=[],prints=[],sparks=[];
   // Keep magnification independent from the horizontal pan between posters.
   let posterZoom=0, posterX=0, panStart=0, panTarget=0, panProgress=1;
@@ -1423,12 +1516,22 @@
     if(!manualLamp&&lampOn!==(daylight<.55))lights();
     if(outside)windowView(windowSeason=window.calendarSeason());
     for(const face of [screen,phoneFace]){
-      const c=face.image.getContext('2d'),w=c.canvas.width,h=c.canvas.height;
+      const c=face.image.getContext('2d'),mobile=face===phoneFace;
+      const w=mobile?480:1024,h=mobile?960:640;
+      c.fillStyle='#121419';
+      c.fillRect(0,0,face.image.width,face.image.height);
+      c.save();
+      c.translate(mobile?24:26,mobile?36:31);
       picture(c,views[windowSeason],0,0,w,h);
       c.fillStyle='rgba(14,27,41,'+(.24+.33*(1-daylight))+')';c.fillRect(0,0,w,h);
       c.textAlign='center';c.fillStyle='#fff6dd';c.font='94px Georgia';
       c.fillText(pad(date.getHours())+':'+pad(date.getMinutes()),w/2,h*.36);
       c.font='24px serif';c.fillText((date.getMonth()+1)+' 月 '+date.getDate()+' 日   ·   星期'+'日一二三四五六'[date.getDay()],w/2,h*.45);
+      if(mobile){
+        c.fillStyle='#0a0b0e';
+        c.beginPath();c.roundRect(173,21,134,33,16);c.fill();
+      }
+      c.restore();
       face.needsUpdate=true;
     }
     renderer.shadowMap.needsUpdate=true;wake();
@@ -1497,9 +1600,15 @@
     plane(room,wood(mat),5.09,3.18,9.34,.011,1.04,true);
     laptop=group(room,9.48,.02,1.03);laptop.userData.hit='computer';
     ao(laptop,4.6,2.9,0,.06);
-    shellBox(laptop,silver,3.18,.09,2.1,0,.057,0);
-    shellBox(laptop,metal,1.12,.008,.63,0,.104,.653);
-    shellBox(laptop,silver,1.092,.009,.602,0,.105,.653);
+    // Use the shell's existing faces so the insets cannot fight for depth.
+    const deckFinish=silver.clone();
+    deckFinish.map=texture(1272,840,c=>{
+      c.fillStyle='#fff';c.fillRect(0,0,1272,840);
+      c.beginPath();c.roundRect(412,555,448,252,23);
+      c.fillStyle='#edf0f5';c.fill();
+      c.lineWidth=4;c.strokeStyle='#818999';c.stroke();
+    });
+    shellBox(laptop,[silver,silver,deckFinish,silver,silver,silver],3.18,.09,2.1,0,.057,0);
     const keys=texture(1400,500,c=>{
       c.textAlign='center';c.fillStyle='#cec8b9';c.font='28px sans-serif';
       ['·1234567890−=⌫','⇥QWERTYUIOP[]|','⇪ASDFGHJKL:’↵','⇧ZXCVBNM,./↑⇧','fn  ⌘      ←↓→'].forEach((row,j)=>{
@@ -1515,23 +1624,20 @@
     }
     batchParts(caps);
     lid=group(laptop,0,.156,-1.02);
-    shellBox(lid,silver,3.18,.052,2.06,0,.004,1.03);
-    shellBox(lid,black,3.135,.008,2.01,0,-.025,1.03);
+    screen=texture(1076,702,()=>{});
+    const display=basic(0xffffff,{map:screen});
+    shellBox(lid,[silver,silver,silver,display,silver,silver],3.18,.052,2.06,0,.004,1.03);
     for(const side of [-1,1]){
       cyl(laptop,metal,.056,.44,side*1.12,.125,-1.018).rotation.z=PI/2;
     }
     ring(lid,metal,.136,.014,0,.033,1.03);
     cyl(lid,metal,.033,.006,.133,.034,.93);
-    screen=texture(1024,640,()=>{});
-    plane(lid,basic(0xffffff,{map:screen}),3.025,1.877,0,-.031,1.03).rotation.x=PI/2;
     phone=group(room,7.36,.024,1.43);phone.rotation.y=-.17;phone.userData.hit='phone';
     ao(phone,1,1.64,0,0);
-    shellBox(phone,metal,.593,.07,1.18,0,.04,0);
-    shellBox(phone,black,.58,.012,1.167,0,.08,0);
-    phoneFace=texture(480,960,()=>{});
-    phoneFace.panel=plane(phone,basic(0xffffff,{map:phoneFace}),.54,1.098,0,.087,0,true);
-    phoneFace.panel.visible=false;
-    shellBox(phone,black,.152,.009,.038,0,.09,-.497,.018);
+    phoneFace=texture(528,1032,()=>{});
+    darkGlass=black;
+    litGlass=basic(0xffffff,{map:phoneFace});
+    handset=shellBox(phone,[metal,metal,darkGlass,metal,metal,metal],.593,.08,1.18,0,.045,0);
     box(phone,metal,.018,.028,.143,.298,.045,-.21);
     box(phone,metal,.018,.028,.18,-.298,.045,-.16);
     for(let i=0;i<2;i++){
@@ -1583,7 +1689,7 @@
     if(blind!==blindGoal)positionBlind(approach(blind,blindGoal,1.35));
     openingAngle=approach(openingAngle,Number(isOpen),.86);
     lid.rotation.x=-1.91*ease(openingAngle);
-    phoneFace.panel.visible=phoneOn;
+    handset.material[2]=phoneOn?litGlass:darkGlass;
     const speaking=visiting||welcome.open;
     const daily=area===0&&!glide;
     visit=approach(visit,speaking?1:0,1.15);
@@ -1684,7 +1790,7 @@
     }
   }
   document.addEventListener('keydown',e=>{
-    if(e.target.closest('#music,#songbook'))return;
+    if(e.target.closest('#music,#songbook,#dateIndex'))return;
     if(photoFocus&&e.key==='Escape'){photoFocus.closing=true;wake()}
     if(poster!==-1&&e.key==='Escape'){poster=-1;wake()}
     if(document.body.dataset.scene!=='shelf')return;
@@ -1781,7 +1887,7 @@
   }
   function setResolution(){
     // Use native density for the print and a smaller buffer during camera travel.
-    const steady=!travel&&!glide&&!grab;
+    const steady=!travel&&!glide&&(!grab||grab.type==='print'||grab.type==='photoZoom');
     const detail=steady&&(compact||view==='home'||photoFocus?.t===1);
     const mobileBudget=view==='home'?3100000:2400000;
     const pixels=detail?(compact?mobileBudget:7000000):(compact?1450000:2800000);
@@ -2165,10 +2271,6 @@
   function resize(){
     if(!started)return;
     if(document.body.dataset.scene!=='works')focused=false;
-    if(!focused&&wallIndex>=0){
-      wallIndex=-1;
-      repaint(framed,wallIndex);
-    }
     const route=document.body.dataset.scene;
     loadRoomDetails();
     if(photoFocus&&route!=='works')photoFocus.closing=true;
@@ -2195,7 +2297,8 @@
     if(!width||!height)return;
     const narrow=width/height<1.06;
     if(narrow!==portrait){
-      const anchor=entries[page].left||entries[page].right;
+      const anchor=bookAnchor();
+      selectedSheet=anchor;
       portrait=narrow;turn=null;grab=null;
       page=moments.paginate(entries,firstMoment,portrait,anchor)??page;
       announce();
@@ -2271,7 +2374,7 @@
     whenIdle(()=>{
       const script=document.createElement('script');
       script.onerror=failed;
-      script.src='moments.js';
+      script.src='moments.js?v=dates1';
       script.onload=async()=>{
         const feed=window.moments;
         const rows=offline?window.offlinePosts:await feed.feed();

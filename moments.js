@@ -109,7 +109,7 @@
       .then(r=>r.ok?r.json():[]).catch(()=>[]);
   function init(rows,change){
     invalidate=change;
-    const dates=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'2-digit',month:'2-digit',year:'numeric'});
+    const dates=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Shanghai',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     for(const [i,m] of rows.entries()){
       const parts=dates.formatToParts(m.time);
       const d=Object.fromEntries(parts.map(p=>[p.type,p.value]));
@@ -122,7 +122,8 @@
         const count=media.length?6:13;
         const chunk=lines.splice(0,lines.length===count+1?count-1:count);
         if(part&&!media.length&&chunk.every(line=>!line))continue;
-        sheets.push({order:sheets.length,index:i,date,lines:chunk,media,part:part++,boxes:[],large:null});
+        sheets.push({order:sheets.length,index:i,date,day:d.year+'-'+d.month+'-'+d.day,
+          clock:d.hour+':'+d.minute,lines:chunk,media,part:part++,boxes:[],large:null});
       }while(lines.length||remaining.length);
     }
     warm(sheets[0]);
