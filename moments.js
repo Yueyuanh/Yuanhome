@@ -105,7 +105,7 @@
   }
   const feed=()=>document.documentElement.hasAttribute('data-preview')&&location.hostname==='127.0.0.1'
     ?fetch('/local-moments',{headers:{'X-Yuanhome':'preview'},cache:'no-store'}).then(r=>r.json()).catch(()=>[])
-    :fetch('moments.json',{referrerPolicy:'no-referrer',signal:AbortSignal.timeout?.(60000)})
+    :fetch('moments.json',{cache:'no-cache',referrerPolicy:'no-referrer',signal:AbortSignal.timeout?.(60000)})
       .then(r=>r.ok?r.json():[]).catch(()=>[]);
   function init(rows,change){
     invalidate=change;

@@ -94,22 +94,21 @@
   });
 
   // Seasons and local audio. A change of season respects a paused player.
-  const tracks = {
-    spring: ['春/默认/花束みたいな恋を.mp3','春/遇见.mp3'],
-    summer: ['夏/默认/我心永恒.mp3','夏/first love.mp3','夏/那些花儿-Piano.mp3','form the beginning to the beginning.mp3'],
-    autumn: ['秋/默认/三葉のテーマ.mp3','秋/《你不要担心》李笛.mp3','秋/友谊地久天长-爱尔兰民谣风·大提琴_钢琴.mp3'],
-    winter: ['冬/默认/情书-片尾曲-Small Happiness.mp3']
-  };
-  const seasons = Object.keys(tracks), playlist = Object.values(tracks).flat();
-  // Normalized web copies follow the playlist order. Keep the source MP3s intact.
-  const fileOf = name => 'assets/audio/' + String(playlist.indexOf(name)+1).padStart(2,'0') + '.mp3';
+  const seasons=['spring','summer','autumn','winter'];
+  const defaults={spring:32,summer:35,autumn:7,winter:10};
+  const catalog=new Map(window.musicCatalog.map(([id,title,credit,group,seconds,lufs])=>
+    [id,{title,credit,group,seconds,lufs}]));
+  const playlist=[...catalog.keys()];
+  const targetLUFS=Math.min(...playlist.map(id=>catalog.get(id).lufs));
+  const trackGain=id=>10**((targetLUFS-catalog.get(id).lufs)/20);
+  const fileOf=id=>'assets/audio/'+String(id).padStart(2,'0')+'.mp3?v=original';
   const bus = new EventTarget();
   const channels = new Set();
   // Local calendar months, with December through February in winter.
   const calendarSeason=()=>seasons[Math.floor(((new Date().getMonth()+10)%12)/3)];
   let season=calendarSeason();
   window.calendarSeason=calendarSeason;
-  let song=tracks[season][0], auto, loading=0, master=.44;
+  let song=defaults[season], auto, loading=0, master=.44;
   function markSeason(key){
     document.body.dataset.season = season = key;
     $('.postage img').src=window.printViews[key];
@@ -139,17 +138,84 @@
   function showPlayer(open) {
     $('.player').hidden = !open;
     $('#sound').ariaExpanded = String(open);
+    $('#sound').ariaLabel=$('#sound').title=open?'收起音乐播放器':'打开音乐播放器';
     $('#track').textContent = room.title;
   }
   function musicState(){
     $('#sound').classList.toggle('playing',requested);
-    $('#sound').ariaLabel=$('#sound').title=requested?'暂停音乐':'播放音乐';
     $('#playBtn').ariaLabel=requested?'暂停':'播放';
     $('#playBtn use').setAttribute('href',requested?'#pause':'#play');
     $('#track').textContent=room.title;
     syncRecord();
+    syncSongs();
     notify();
   }
+  const book=$('#songbook'), search=$('#songSearch'), rows=$('#songRows');
+  function syncSongs(){
+    const current=catalog.get(nextSong);
+    $('#nowTitle').textContent=current.title;
+    $('#nowTitle').title=current.title+' · '+current.group;
+    book.classList.toggle('spinning',requested);
+    $('#songsPlay').ariaLabel=requested?'暂停':'播放';
+    $('#songsPlay use').setAttribute('href',requested?'#pause':'#play');
+    for(const row of rows.querySelectorAll('button')){
+      row.setAttribute('aria-current',String(Number(row.dataset.song)===nextSong));
+    }
+  }
+  const films={13:'天气之子',35:'泰坦尼克号',20:'夏洛特烦恼',21:'钢铁侠',23:'复仇者联盟'};
+  function listSongs(){
+    const normalize=s=>s.toLowerCase().replace(/\s/g,'');
+    const query=normalize(search.value);
+    rows.replaceChildren();
+    let lastGroup='', count=0;
+    for(const [id,{title,credit,group,seconds}] of catalog){
+      if(!normalize([title,credit,group,films[id]].join('')).includes(query))continue;
+      if(group!==lastGroup){
+        const h=document.createElement('h3');
+        h.textContent=lastGroup=group;
+        rows.append(h);
+      }
+      const row=document.createElement('button');
+      row.dataset.song=id;
+      row.innerHTML='<small></small><span></span><em></em><time></time>';
+      row.children[0].textContent=String(playlist.indexOf(id)+1).padStart(2,'0');
+      row.children[1].textContent=title;
+      row.children[2].textContent=credit;
+      row.children[3].textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+      row.onclick=()=>id===nextSong?toggle():play(id);
+      rows.append(row);
+      count++;
+    }
+    if(!count)rows.textContent='没有找到这首歌，试试其他关键词';
+    $('#songCount').textContent=count+' 首';
+    rows.scrollTop=0;
+    syncSongs();
+  }
+  function openSongs(){
+    showPlayer(false);
+    search.value='';
+    listSongs();
+    book.showModal();
+  }
+  function playFilm(index){
+    const film=['你的名字','情书','花束般的恋爱'][index];
+    const pool=playlist.filter(id=>catalog.get(id).group===film&&catalog.get(id).title!==catalog.get(nextSong).title);
+    if(!pool.length)return;
+    const id=pool[Math.floor(Math.random()*pool.length)];
+    play(id);
+    toast('♫  '+catalog.get(id).title);
+  }
+  search.oninput=listSongs;
+  book.onkeydown=e=>e.stopPropagation();
+  book.onclick=e=>{
+    const r=book.getBoundingClientRect();
+    if(e.target===book&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))book.close();
+  };
+  $('#openSongs').onclick=openSongs;
+  $('#closeSongs').onclick=()=>book.close();
+  $('#songsPrev').onclick=()=>skip(-1);
+  $('#songsNext').onclick=()=>skip(1);
+  $('#songsPlay').onclick=()=>toggle();
   function newChannel(name){
     const audio=new Audio();
     audio.volume=0;
@@ -193,7 +259,7 @@
     return Math.sqrt(f.from*f.from*(1-fraction)+f.to*f.to*fraction);
   }
   function fade(c,to,ms,done){
-    const f=c.fade={from:c.level,to,start:performance.now(),ms,done};
+    const f=c.fade={from:c.level,to:to*trackGain(c.name),start:performance.now(),ms,done};
     if(c.node){
       const now=mixer.currentTime;
       const gain=c.node.gain;
@@ -258,7 +324,7 @@
   const toggle=()=>requested?pause():play();
   const skip=d=>play(playlist[cycle(playlist.indexOf(nextSong)+d,playlist.length)]);
   function advance(){
-    const pool=auto?playlist.filter(k=>k!==song):tracks[season];
+    const pool=auto?playlist.filter(k=>k!==song):playlist;
     const next=pool[auto?Math.floor(Math.random()*pool.length):(pool.indexOf(song)+1)%pool.length];
     play(next,1750);
   }
@@ -267,12 +333,13 @@
     const a=live?.audio;
     if(requested&&!pending&&a&&!a.paused&&!a.seeking&&a.duration>5&&a.duration-a.currentTime<1.98)advance();
   },180);
-  $('#sound').onclick=()=>{toggle();showPlayer(true);};
+  $('#sound').onclick=()=>showPlayer($('#musicPanel').hidden);
   $('#playBtn').onclick=toggle;
   $('#last').onclick=()=>skip(-1);
   $('#next').onclick=()=>skip(1);
   $('#volume').oninput=e=>{
     master=e.target.value/100;
+    $('#volumeLevel').textContent=e.target.value+'%';
     if(output)output.gain.setTargetAtTime(master,mixer.currentTime,.026);
     for(const c of channels)if(!c.node)c.audio.volume=master*c.level;
   };
@@ -307,9 +374,9 @@
     markSeason(key);
     sharpen(key,image);
     if (!cycling) {
-      if(requested) play(tracks[key][0]);
+      if(requested) play(defaults[key]);
       else {
-        nextSong=song=tracks[key][0];
+        nextSong=song=defaults[key];
         for(const c of channels)fade(c,0,230,()=>discard(c));
         live=null;
         musicState();
@@ -519,8 +586,9 @@
   const idle={paused:true,currentTime:0,duration:0};
   const room = window.listening = {
     get audio(){return live?.audio || idle;}, paperSound, lightSound, get playing(){return requested;}, bus, toggle, skip, get index(){ return playlist.indexOf(song); },
-    get season(){ return seasons.find(k=>tracks[k].includes(song)); },
-    get title(){ return song.split('/').pop().replace(/\.mp3$/,'').split('-爱尔兰')[0].replace(/^form the beginning/, 'From the beginning'); },
+    openSongs,playFilm, get fileId(){return song;},
+    get season(){ return season; },
+    get title(){ return catalog.get(song).title; },
     seek(amount) {
       const audio=this.audio;
       if (audio.duration) audio.currentTime = Math.max(0, Math.min(audio.duration-.05,amount));
