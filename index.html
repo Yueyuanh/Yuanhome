@@ -534,6 +534,33 @@ body:not(.has-room) #mainLight, [data-scene=home] #mainLight { display:none }
 #dateList>div>button:hover{color:#a74733;text-decoration:underline}
 #dateIndex :focus-visible{outline-offset:-2px}
 @media(max-width:400px){.dateTop{gap:5px;padding-inline:14px}.dateTop h2{font-size:18px}#dateList{padding-inline:14px}#dateSummary{padding-inline:14px;font-size:11px}#frameTools{bottom:calc(var(--floor) + 46px)}}
+
+#bookNote{position:absolute;left:calc(100% + 14px);top:50%;translate:0 -50%;width:64px;height:34px;border:1px solid #fff6;border-radius:20px;background:#28180688;font-size:14px}
+#frameTools #wallNote{color:#ffe2ac;padding:0 8px;font-size:14px}
+#momentNote{width:min(440px,92vw);max-width:none;max-height:88dvh;overscroll-behavior:contain;padding:0;border:1px solid #fff5d9;border-radius:20px;background:#fcf6e9;color:#49382c;box-shadow:0 20px 90px #1f1b1666}
+#momentNote::backdrop{background:#17262477;backdrop-filter:blur(4px)}
+#closeNote{font:26px Georgia;width:32px;height:36px}
+#noteFields{min-width:0;border:0;padding:8px 20px 0;margin:0;display:grid;gap:10px}
+#noteChoice{font-size:14px;display:flex;align-items:center;gap:12px}
+#noteForm :is(input,textarea,select){min-width:0;width:100%;background:#fffcf5;border:1px solid #cfbfa6;padding:9px 12px;border-radius:9px;font-family:inherit;font-size:16px;line-height:1.55;color:#413326}
+#noteForm textarea{resize:vertical;min-height:92px;max-height:32dvh}
+#noteForm select{flex:1;font-size:14px}
+#noteContext{padding:9px 12px;border-left:3px solid #b4805e;background:#f3e8d4;font-size:13px}
+#noteDate{color:#8f4c30}
+#noteExcerpt{white-space:pre-line;max-height:4.8em;overflow:auto;overflow-wrap:anywhere}
+.notePrivacy{font-size:12px;color:#756050;margin:12px 20px}
+.noteActions{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 20px 18px}
+#noteStatus{font-size:13px;color:#924526}
+#sendNote{padding:10px 21px;border-radius:22px;background:#305047;color:#fff9ea;white-space:nowrap}
+#noteForm button:disabled{opacity:.6;cursor:wait}
+@media(max-width:770px){
+ #bookNote{left:50%;top:auto;bottom:100%;translate:-50% -7px}
+ #frameTools{font-size:13px;gap:0;padding-inline:4px}
+ #frameTools #wallNote{padding-inline:5px}
+ #frameTools #leaveFrame{padding-inline:4px}
+ #frameTools #leaveFrame:before{margin-right:7px}
+}
+@media(max-width:345px){#frameTools{bottom:calc(var(--floor) + 42px)}}
 </style>
   
   
@@ -588,7 +615,7 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
   <header>
     <a class="brand" href="#home" aria-label="Yuanhome 首页" aria-describedby="built">
       <img src="assets/site/house.svg" alt="" width="44" height="44">Yuanhome
-      <time id="built" datetime="2026-12-21T02:10:38+08:00">构建于 2026.12.21 02:10:38</time>
+      <time id="built" datetime="2026-12-21T02:17:13+08:00">构建于 2026.12.21 02:17:13</time>
     </a>
     <nav aria-label="主导航">
       <a href="#home" aria-current="page">首页<small>Home</small></a>
@@ -643,6 +670,7 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
         <button id="journalJump" class="note-link" hidden>翻至近况</button>
         <button id="pagePrev" aria-label="往前翻"><svg class="reverse"><use href="#arrow"/></svg></button>
         <button id="folio" class="dateTrigger" aria-haspopup="dialog" aria-controls="dateIndex" title="按日期查看动态" disabled></button>
+        <button id="bookNote" class="note-link" aria-haspopup="dialog" hidden>留言</button>
         <button id="pageNext" aria-label="往后翻"><svg><use href="#arrow"/></svg></button>
       </div>
     </section>
@@ -723,8 +751,27 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
     <button id="newer" aria-label="较新一页"><svg class="reverse"><use href="#arrow"/></svg></button>
     <button id="frameCount" class="dateTrigger" aria-live="polite" aria-haspopup="dialog" aria-controls="dateIndex" title="按日期查看动态" disabled></button>
     <button id="older" aria-label="较早一页"><svg><use href="#arrow"/></svg></button>
+    <button id="wallNote" aria-haspopup="dialog" hidden>留言</button>
     <button id="leaveFrame">回到书桌</button>
   </div>
+  <dialog id="momentNote" aria-labelledby="noteTitle">
+    <form id="noteForm" method="dialog">
+      <div class="dateTop"><h2 id="noteTitle">给这条动态留言</h2>
+        <button type="button" id="closeNote" aria-label="关闭留言">×</button>
+      </div>
+      <fieldset id="noteFields">
+        <label id="noteChoice">选择动态<select id="noteTarget"></select></label>
+        <div id="noteContext"><strong id="noteDate"></strong><p id="noteExcerpt"></p></div>
+        <textarea id="noteBody" maxlength="2000" rows="4" placeholder="写下想说的话…" aria-label="留言内容" required></textarea>
+        <input id="noteName" maxlength="40" placeholder="你的署名（选填）" aria-label="你的署名">
+        <input id="noteReply" type="email" maxlength="254" placeholder="回信邮箱（选填，需署名）" aria-label="回信邮箱">
+      </fieldset>
+      <p class="notePrivacy">留言只通过邮件发给站长，不公开展示。邮件会附上原动态、来源 IP 和大致地区。</p>
+      <div class="noteActions"><span id="noteStatus" role="status"></span>
+        <button id="sendNote" type="submit">发送留言</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="dateIndex" aria-labelledby="dateTitle">
     <div class="dateTop">
       <h2 id="dateTitle">动态日历</h2>
@@ -1676,6 +1723,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     title.textContent=e.title;text.textContent=e.lines.join('\n');foot.textContent=e.song?'♫　'+e.song:'';
     $('#transcript').replaceChildren(title,text,foot);
     $('#journalJump').hidden=!moments.sheets.length||!!e.moment;
+    $('#bookNote').hidden=!e.moment;
   }
   announce();
   const T=window.THREE;
@@ -2099,6 +2147,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     document.body.classList.toggle('viewing-frame',focused);
     $('#frameCount').textContent=!moments.sheets.length?feedStatus:wallIndex<0?'翻页查看动态':pad(wallIndex+1)+'  /  '+pad(moments.sheets.length);
     $('#frameCount').disabled=!moments.sheets.length;
+    $('#wallNote').hidden=wallIndex<0;
     $('#frameCount').ariaLabel=$('#frameCount').textContent+'，按日期查看动态';
     $('#newer').disabled=wallIndex<0;
     $('#older').disabled=wallIndex>=moments.sheets.length-1;
@@ -2186,6 +2235,80 @@ document.addEventListener('DOMContentLoaded',()=>{
     }
     curlCalendar(a.t);
   }
+  let posts=[];
+  const noteDialog=$('#momentNote'), noteForm=$('#noteForm'), targetPost=$('#noteTarget');
+  const noteBody=$('#noteBody'),noteName=$('#noteName'),noteReply=$('#noteReply'),noteStatus=$('#noteStatus');
+  const drafts=new Map();
+  let activePost=null;
+  function saveDraft(){
+    if(activePost)drafts.set(activePost.time,noteBody.value);
+  }
+  function showPost(){
+    saveDraft();
+    const sheet=moments.sheets[Number(targetPost.value)];
+    activePost=posts[sheet.index];
+    const videos=activePost.media.filter(item=>item.movie).length;
+    const photos=activePost.media.length-videos;
+    const media=[photos&&photos+' 张图片',videos&&videos+' 段视频'].filter(Boolean).join(' · ');
+    $('#noteDate').textContent=sheet.day+'　'+sheet.clock;
+    $('#noteExcerpt').textContent=[activePost.text,media].filter(Boolean).join(' · ');
+    noteBody.value=drafts.get(activePost.time)||'';
+    noteStatus.textContent='';
+  }
+  function openNote(){
+    if(travel||turn||wallTurn||grab)return;
+    const visible=focused?[moments.sheets[wallIndex]]:[entries[page].left,entries[page].right];
+    const choices=visible.filter((s,i)=>s&&visible.findIndex(v=>v?.index===s.index)===i);
+    if(!choices.length)return;
+    targetPost.replaceChildren(...choices.map((s,i)=>new Option(
+      (i?'右页':'左页')+' · '+s.day+' '+s.clock,s.order)));
+    $('#noteChoice').hidden=choices.length===1;
+    if(choices.includes(selectedSheet))targetPost.value=selectedSheet.order;
+    showPost();
+    noteDialog.showModal();
+  }
+  $('#wallNote').onclick=$('#bookNote').onclick=openNote;
+  targetPost.onchange=showPost;
+  $('#closeNote').onclick=()=>noteDialog.close();
+  noteDialog.onkeydown=e=>e.stopPropagation();
+  noteDialog.oncancel=e=>{if($('#noteFields').disabled)e.preventDefault()};
+  noteDialog.onclose=saveDraft;
+  noteForm.onsubmit=async e=>{
+    e.preventDefault();
+    const fields=$('#noteFields'),send=$('#sendNote'),close=$('#closeNote');
+    if(fields.disabled||!activePost)return;
+    const message=noteBody.value.trim(),signature=noteName.value.trim(),replyTo=noteReply.value.trim();
+    if(!message){noteBody.focus();noteStatus.textContent='请先填写留言';return}
+    if(replyTo&&!signature){noteName.focus();noteStatus.textContent='请同时填写署名';return}
+    if(offline||document.documentElement.hasAttribute('data-preview')){
+      noteStatus.textContent='本地预览不会寄送，请在正式网站留言';return;
+    }
+    const endpoint=new URL('moment-note',$('#letter').dataset.endpoint);
+    const payload={moment:activePost.time,message,signature,mode:signature?'signed':'anonymous'};
+    if(replyTo)payload.replyTo=replyTo;
+    fields.disabled=send.disabled=close.disabled=true;
+    noteStatus.textContent='正在寄送…';
+    try{
+      const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+        credentials:'omit',redirect:'error',signal:AbortSignal.timeout(18000),body:JSON.stringify(payload)});
+      if(!response.ok){
+        noteStatus.textContent=({400:'请检查留言、署名和邮箱格式',404:'动态已更新，请刷新后重试',429:'发送太频繁，请稍后再试'})[response.status]||'暂时无法寄送，留言已保留';
+        return;
+      }
+      const result=await response.json();
+      if(!result.ok)throw Error();
+      drafts.delete(activePost.time);
+      activePost=null;
+      noteForm.reset();
+      noteDialog.close();
+      const status=$('#mediaStatus');
+      status.textContent='留言已提交 · 编号 '+result.receipt;
+      const text=status.textContent;
+      setTimeout(()=>{if(status.textContent===text)status.textContent=''},5000);
+    }catch{
+      noteStatus.textContent='未确认寄送结果，留言已保留';
+    }finally{fields.disabled=send.disabled=close.disabled=false}
+  };
   const dateIndex=$('#dateIndex'), dateYear=$('#dateYear'), dateList=$('#dateList');
   function bookAnchor(){
     const {left,right}=entries[page];
@@ -2272,7 +2395,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('#leaveFrame').onclick=()=>focusFrame(false);
   $('nav a[href="#works"]').addEventListener('click',()=>focusFrame(false));
   document.addEventListener('keydown',e=>{
-    if(dateIndex.open||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,textarea,video'))return;
+    if(dateIndex.open||noteDialog.open||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,textarea,video'))return;
     if((reading||(focused&&moments.sheets.length))&&!travel&&!turn&&!grab&&!wallTurn&&['Home','End'].includes(e.key)){
       e.preventDefault();e.stopPropagation();
       const lastPage=e.key==='End';
@@ -3394,7 +3517,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     }
   }
   document.addEventListener('keydown',e=>{
-    if(e.target.closest('#music,#songbook,#dateIndex'))return;
+    if(e.target.closest('#music,#songbook,#dateIndex,#momentNote'))return;
     if(photoFocus&&e.key==='Escape'){photoFocus.closing=true;wake()}
     if(poster!==-1&&e.key==='Escape'){poster=-1;wake()}
     if(document.body.dataset.scene!=='shelf')return;
@@ -3984,10 +4107,22 @@ document.addEventListener('DOMContentLoaded',()=>{
         const rows=offline?window.offlinePosts:await feed.feed();
         if(!rows.length)return failed();
         whenIdle(()=>{
+          posts=rows;
           feed.init(rows,mediaChanged);
           moments=feed;
           moments.paginate(entries,firstMoment,portrait);
           announce();frameControls();wake();
+          const link=new URL(location.href);
+          if(link.searchParams.has('moment')&&location.hash==='#works'){
+            const time=Number(link.searchParams.get('moment'));
+            const sheet=moments.sheets.find(s=>posts[s.index].time===time);
+            if(sheet){
+              wallIndex=sheet.order;
+              repaint(framed,wallIndex);
+              focusFrame(true);
+              frameControls();
+            }
+          }
         });
       };
       if(offline){

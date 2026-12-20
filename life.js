@@ -72,6 +72,7 @@
     title.textContent=e.title;text.textContent=e.lines.join('\n');foot.textContent=e.song?'♫　'+e.song:'';
     $('#transcript').replaceChildren(title,text,foot);
     $('#journalJump').hidden=!moments.sheets.length||!!e.moment;
+    $('#bookNote').hidden=!e.moment;
   }
   announce();
   const T=window.THREE;
@@ -495,6 +496,7 @@
     document.body.classList.toggle('viewing-frame',focused);
     $('#frameCount').textContent=!moments.sheets.length?feedStatus:wallIndex<0?'翻页查看动态':pad(wallIndex+1)+'  /  '+pad(moments.sheets.length);
     $('#frameCount').disabled=!moments.sheets.length;
+    $('#wallNote').hidden=wallIndex<0;
     $('#frameCount').ariaLabel=$('#frameCount').textContent+'，按日期查看动态';
     $('#newer').disabled=wallIndex<0;
     $('#older').disabled=wallIndex>=moments.sheets.length-1;
@@ -582,6 +584,80 @@
     }
     curlCalendar(a.t);
   }
+  let posts=[];
+  const noteDialog=$('#momentNote'), noteForm=$('#noteForm'), targetPost=$('#noteTarget');
+  const noteBody=$('#noteBody'),noteName=$('#noteName'),noteReply=$('#noteReply'),noteStatus=$('#noteStatus');
+  const drafts=new Map();
+  let activePost=null;
+  function saveDraft(){
+    if(activePost)drafts.set(activePost.time,noteBody.value);
+  }
+  function showPost(){
+    saveDraft();
+    const sheet=moments.sheets[Number(targetPost.value)];
+    activePost=posts[sheet.index];
+    const videos=activePost.media.filter(item=>item.movie).length;
+    const photos=activePost.media.length-videos;
+    const media=[photos&&photos+' 张图片',videos&&videos+' 段视频'].filter(Boolean).join(' · ');
+    $('#noteDate').textContent=sheet.day+'　'+sheet.clock;
+    $('#noteExcerpt').textContent=[activePost.text,media].filter(Boolean).join(' · ');
+    noteBody.value=drafts.get(activePost.time)||'';
+    noteStatus.textContent='';
+  }
+  function openNote(){
+    if(travel||turn||wallTurn||grab)return;
+    const visible=focused?[moments.sheets[wallIndex]]:[entries[page].left,entries[page].right];
+    const choices=visible.filter((s,i)=>s&&visible.findIndex(v=>v?.index===s.index)===i);
+    if(!choices.length)return;
+    targetPost.replaceChildren(...choices.map((s,i)=>new Option(
+      (i?'右页':'左页')+' · '+s.day+' '+s.clock,s.order)));
+    $('#noteChoice').hidden=choices.length===1;
+    if(choices.includes(selectedSheet))targetPost.value=selectedSheet.order;
+    showPost();
+    noteDialog.showModal();
+  }
+  $('#wallNote').onclick=$('#bookNote').onclick=openNote;
+  targetPost.onchange=showPost;
+  $('#closeNote').onclick=()=>noteDialog.close();
+  noteDialog.onkeydown=e=>e.stopPropagation();
+  noteDialog.oncancel=e=>{if($('#noteFields').disabled)e.preventDefault()};
+  noteDialog.onclose=saveDraft;
+  noteForm.onsubmit=async e=>{
+    e.preventDefault();
+    const fields=$('#noteFields'),send=$('#sendNote'),close=$('#closeNote');
+    if(fields.disabled||!activePost)return;
+    const message=noteBody.value.trim(),signature=noteName.value.trim(),replyTo=noteReply.value.trim();
+    if(!message){noteBody.focus();noteStatus.textContent='请先填写留言';return}
+    if(replyTo&&!signature){noteName.focus();noteStatus.textContent='请同时填写署名';return}
+    if(offline||document.documentElement.hasAttribute('data-preview')){
+      noteStatus.textContent='本地预览不会寄送，请在正式网站留言';return;
+    }
+    const endpoint=new URL('moment-note',$('#letter').dataset.endpoint);
+    const payload={moment:activePost.time,message,signature,mode:signature?'signed':'anonymous'};
+    if(replyTo)payload.replyTo=replyTo;
+    fields.disabled=send.disabled=close.disabled=true;
+    noteStatus.textContent='正在寄送…';
+    try{
+      const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+        credentials:'omit',redirect:'error',signal:AbortSignal.timeout(18000),body:JSON.stringify(payload)});
+      if(!response.ok){
+        noteStatus.textContent=({400:'请检查留言、署名和邮箱格式',404:'动态已更新，请刷新后重试',429:'发送太频繁，请稍后再试'})[response.status]||'暂时无法寄送，留言已保留';
+        return;
+      }
+      const result=await response.json();
+      if(!result.ok)throw Error();
+      drafts.delete(activePost.time);
+      activePost=null;
+      noteForm.reset();
+      noteDialog.close();
+      const status=$('#mediaStatus');
+      status.textContent='留言已提交 · 编号 '+result.receipt;
+      const text=status.textContent;
+      setTimeout(()=>{if(status.textContent===text)status.textContent=''},5000);
+    }catch{
+      noteStatus.textContent='未确认寄送结果，留言已保留';
+    }finally{fields.disabled=send.disabled=close.disabled=false}
+  };
   const dateIndex=$('#dateIndex'), dateYear=$('#dateYear'), dateList=$('#dateList');
   function bookAnchor(){
     const {left,right}=entries[page];
@@ -668,7 +744,7 @@
   $('#leaveFrame').onclick=()=>focusFrame(false);
   $('nav a[href="#works"]').addEventListener('click',()=>focusFrame(false));
   document.addEventListener('keydown',e=>{
-    if(dateIndex.open||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,textarea,video'))return;
+    if(dateIndex.open||noteDialog.open||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,textarea,video'))return;
     if((reading||(focused&&moments.sheets.length))&&!travel&&!turn&&!grab&&!wallTurn&&['Home','End'].includes(e.key)){
       e.preventDefault();e.stopPropagation();
       const lastPage=e.key==='End';
@@ -1790,7 +1866,7 @@
     }
   }
   document.addEventListener('keydown',e=>{
-    if(e.target.closest('#music,#songbook,#dateIndex'))return;
+    if(e.target.closest('#music,#songbook,#dateIndex,#momentNote'))return;
     if(photoFocus&&e.key==='Escape'){photoFocus.closing=true;wake()}
     if(poster!==-1&&e.key==='Escape'){poster=-1;wake()}
     if(document.body.dataset.scene!=='shelf')return;
@@ -2380,10 +2456,22 @@
         const rows=offline?window.offlinePosts:await feed.feed();
         if(!rows.length)return failed();
         whenIdle(()=>{
+          posts=rows;
           feed.init(rows,mediaChanged);
           moments=feed;
           moments.paginate(entries,firstMoment,portrait);
           announce();frameControls();wake();
+          const link=new URL(location.href);
+          if(link.searchParams.has('moment')&&location.hash==='#works'){
+            const time=Number(link.searchParams.get('moment'));
+            const sheet=moments.sheets.find(s=>posts[s.index].time===time);
+            if(sheet){
+              wallIndex=sheet.order;
+              repaint(framed,wallIndex);
+              focusFrame(true);
+              frameControls();
+            }
+          }
         });
       };
       if(offline){

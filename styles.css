@@ -514,3 +514,30 @@ body:not(.has-room) #mainLight, [data-scene=home] #mainLight { display:none }
 #dateList>div>button:hover{color:#a74733;text-decoration:underline}
 #dateIndex :focus-visible{outline-offset:-2px}
 @media(max-width:400px){.dateTop{gap:5px;padding-inline:14px}.dateTop h2{font-size:18px}#dateList{padding-inline:14px}#dateSummary{padding-inline:14px;font-size:11px}#frameTools{bottom:calc(var(--floor) + 46px)}}
+
+#bookNote{position:absolute;left:calc(100% + 14px);top:50%;translate:0 -50%;width:64px;height:34px;border:1px solid #fff6;border-radius:20px;background:#28180688;font-size:14px}
+#frameTools #wallNote{color:#ffe2ac;padding:0 8px;font-size:14px}
+#momentNote{width:min(440px,92vw);max-width:none;max-height:88dvh;overscroll-behavior:contain;padding:0;border:1px solid #fff5d9;border-radius:20px;background:#fcf6e9;color:#49382c;box-shadow:0 20px 90px #1f1b1666}
+#momentNote::backdrop{background:#17262477;backdrop-filter:blur(4px)}
+#closeNote{font:26px Georgia;width:32px;height:36px}
+#noteFields{min-width:0;border:0;padding:8px 20px 0;margin:0;display:grid;gap:10px}
+#noteChoice{font-size:14px;display:flex;align-items:center;gap:12px}
+#noteForm :is(input,textarea,select){min-width:0;width:100%;background:#fffcf5;border:1px solid #cfbfa6;padding:9px 12px;border-radius:9px;font-family:inherit;font-size:16px;line-height:1.55;color:#413326}
+#noteForm textarea{resize:vertical;min-height:92px;max-height:32dvh}
+#noteForm select{flex:1;font-size:14px}
+#noteContext{padding:9px 12px;border-left:3px solid #b4805e;background:#f3e8d4;font-size:13px}
+#noteDate{color:#8f4c30}
+#noteExcerpt{white-space:pre-line;max-height:4.8em;overflow:auto;overflow-wrap:anywhere}
+.notePrivacy{font-size:12px;color:#756050;margin:12px 20px}
+.noteActions{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 20px 18px}
+#noteStatus{font-size:13px;color:#924526}
+#sendNote{padding:10px 21px;border-radius:22px;background:#305047;color:#fff9ea;white-space:nowrap}
+#noteForm button:disabled{opacity:.6;cursor:wait}
+@media(max-width:770px){
+ #bookNote{left:50%;top:auto;bottom:100%;translate:-50% -7px}
+ #frameTools{font-size:13px;gap:0;padding-inline:4px}
+ #frameTools #wallNote{padding-inline:5px}
+ #frameTools #leaveFrame{padding-inline:4px}
+ #frameTools #leaveFrame:before{margin-right:7px}
+}
+@media(max-width:345px){#frameTools{bottom:calc(var(--floor) + 42px)}}
