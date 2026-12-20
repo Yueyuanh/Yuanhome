@@ -80,6 +80,31 @@
     if (scenes[scene].id === 'about' && !e.target.closest('.side')) $(dir > 0 ? '#pageNext' : '#pagePrev').click();
     else step(dir);
   });
+  const install=$('#installApp');
+  let installPrompt;
+  const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  if('serviceWorker' in navigator&&window.isSecureContext&&location.protocol!=='file:'&&!document.documentElement.hasAttribute('data-preview')){
+    const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    install.hidden=!ios||standalone();
+    window.addEventListener('beforeinstallprompt',event=>{
+      if(standalone())return;
+      event.preventDefault();
+      installPrompt=event;
+      install.hidden=false;
+    });
+    window.addEventListener('appinstalled',()=>{install.hidden=true;installPrompt=null});
+    install.onclick=async()=>{
+      if(!installPrompt)return toast('请在 Safari 中点分享，选择「添加到主屏幕」');
+      const prompt=installPrompt;
+      installPrompt=null;
+      install.hidden=true;
+      try{await prompt.prompt()}catch{toast('请从浏览器菜单安装应用')}
+    };
+    window.addEventListener('load',()=>{
+      navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'})
+        .catch(()=>console.warn('离线缓存未启用'));
+    },{once:true});
+  }
   $('#full').hidden = !document.fullscreenEnabled;
   $('#full').onclick = async () => {
     try {

@@ -17,6 +17,11 @@
   <meta name="theme-color" content="#68a7d6">
   <title>YueYuanhao · Yuanhome</title>
   <meta name="description" content="YueYuanhao 的湖畔小屋，听音乐，翻手记，看湖边的四季。">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/site/icon-180.png">
+  <meta name="apple-mobile-web-app-title" content="Yuanhome">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <link rel="icon" href="assets/site/house.svg">
   <style>/* Yuanhome · the frame */
 #sceneLoad { position:fixed; z-index:15; left:50%; bottom:calc(var(--floor) + 72px); transform:translateX(-50%); display:flex; align-items:center; gap:9px; padding:9px 16px; white-space:nowrap; border:1px solid #fff4; background:#192f40d9; color:#fff9e8; border-radius:30px; font-size:13px; pointer-events:none }
@@ -100,6 +105,10 @@ nav a[aria-current]::after, nav a:hover::after { transform:scaleX(1) }
 #full, #sound { width:46px; height:46px; font-size:18px }
 #full { right:var(--edge) }
 #music { left:var(--edge) }
+#installApp { position:absolute;z-index:4;right:var(--edge);bottom:calc(var(--floor) + 60px);height:40px;padding:0 14px;gap:6px;font-size:14px;background:#192f4080 }
+body:not([data-scene=home]) #installApp { display:none }
+@media(max-width:620px){#installApp {width:39px;height:39px;padding:0;bottom:calc(var(--floor) + 52px)}#installApp span{display:none}}
+@media(display-mode:standalone){#installApp{display:none}}
 @media(hover:hover) {
   button.glass:hover { background:#17293070; transform:scale(1.06) }
   button.glass:active { transform:scale(.98) }
@@ -618,7 +627,7 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
   <header>
     <a class="brand" href="#home" aria-label="Yuanhome 首页" aria-describedby="built">
       <img src="assets/site/house.svg" alt="" width="44" height="44">Yuanhome
-      <time id="built" datetime="2026-12-21T02:22:13+08:00">构建于 2026.12.21 02:22:13</time>
+      <time id="built" datetime="2026-12-21T02:25:16+08:00">构建于 2026.12.21 02:25:16</time>
     </a>
     <nav aria-label="主导航">
       <a href="#home" aria-current="page">首页<small>Home</small></a>
@@ -747,6 +756,10 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
   </dialog>
   <button id="mainLight" class="glass" aria-pressed="false" aria-label="打开主灯" title="打开主灯">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v4M9 6h6l5 8H4zM9 14a3 3 0 0 0 6 0M5 18l-2 2m16-2 2 2m-9-1v3"/></svg>
+  </button>
+  <button id="installApp" class="glass" hidden title="安装到桌面" aria-label="安装到桌面">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+    <span>安装</span>
   </button>
   <button id="full" class="glass" aria-label="全屏" title="全屏"><svg><use href="#expand"/></svg></button>
   <output role="status"></output>
@@ -901,6 +914,31 @@ window.musicCatalog = [
     if (scenes[scene].id === 'about' && !e.target.closest('.side')) $(dir > 0 ? '#pageNext' : '#pagePrev').click();
     else step(dir);
   });
+  const install=$('#installApp');
+  let installPrompt;
+  const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  if('serviceWorker' in navigator&&window.isSecureContext&&location.protocol!=='file:'&&!document.documentElement.hasAttribute('data-preview')){
+    const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    install.hidden=!ios||standalone();
+    window.addEventListener('beforeinstallprompt',event=>{
+      if(standalone())return;
+      event.preventDefault();
+      installPrompt=event;
+      install.hidden=false;
+    });
+    window.addEventListener('appinstalled',()=>{install.hidden=true;installPrompt=null});
+    install.onclick=async()=>{
+      if(!installPrompt)return toast('请在 Safari 中点分享，选择「添加到主屏幕」');
+      const prompt=installPrompt;
+      installPrompt=null;
+      install.hidden=true;
+      try{await prompt.prompt()}catch{toast('请从浏览器菜单安装应用')}
+    };
+    window.addEventListener('load',()=>{
+      navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'})
+        .catch(()=>console.warn('离线缓存未启用'));
+    },{once:true});
+  }
   $('#full').hidden = !document.fullscreenEnabled;
   $('#full').onclick = async () => {
     try {
