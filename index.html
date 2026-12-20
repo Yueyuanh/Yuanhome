@@ -105,9 +105,9 @@ nav a[aria-current]::after, nav a:hover::after { transform:scaleX(1) }
 #full, #sound { width:46px; height:46px; font-size:18px }
 #full { right:var(--edge) }
 #music { left:var(--edge) }
-#installApp { position:absolute;z-index:4;right:var(--edge);bottom:calc(var(--floor) + 60px);height:40px;padding:0 14px;gap:6px;font-size:14px;background:#192f4080 }
-body:not([data-scene=home]) #installApp { display:none }
-@media(max-width:620px){#installApp {width:39px;height:39px;padding:0;bottom:calc(var(--floor) + 52px)}#installApp span{display:none}}
+#installApp { position:absolute;z-index:4;left:var(--edge);bottom:calc(var(--floor) + 60px);height:40px;padding:0 14px;gap:6px;font-size:14px;background:#192f4080 }
+body:not([data-scene=home]) #installApp, #music:has(.player:not([hidden])) ~ #installApp { display:none }
+
 @media(display-mode:standalone){#installApp{display:none}}
 @media(hover:hover) {
   button.glass:hover { background:#17293070; transform:scale(1.06) }
@@ -417,6 +417,8 @@ body:not(.has-room) #transcript p { line-height:1.6; font-size:clamp(14px,3vh,18
 .travelling #interior { cursor:default }
 @media(max-width:760px), (max-aspect-ratio:1/1){
   .side { display:flex; top:auto; bottom:calc(var(--floor) + 58px); width:36px; height:36px }
+  #installApp { width:36px; height:36px; padding:0; bottom:calc(var(--floor) + 76px) }
+  #installApp span { display:none }
   .side.back { left:var(--edge) }
   .side.forward { right:var(--edge) }
 }
@@ -627,7 +629,7 @@ body:not(.has-room) #shelf { background:center / cover url("data:image/webp;base
   <header>
     <a class="brand" href="#home" aria-label="Yuanhome 首页" aria-describedby="built">
       <img src="assets/site/house.svg" alt="" width="44" height="44">Yuanhome
-      <time id="built" datetime="2026-12-21T02:25:16+08:00">构建于 2026.12.21 02:25:16</time>
+      <time id="built" datetime="2026-12-21T02:30:21+08:00">构建于 2026.12.21 02:30:21</time>
     </a>
     <nav aria-label="主导航">
       <a href="#home" aria-current="page">首页<small>Home</small></a>
